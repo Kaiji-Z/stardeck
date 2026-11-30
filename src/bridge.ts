@@ -116,6 +116,8 @@ export function loadBridgeMessages(stateDir: string): BridgeMessage[] {
  * 未答判定（纯）：最后一条经理人话轮之后的全部舰长发话即待答集——daemon
  * staffTick 据此出 chat 工单（有未答即开回合；答复全文入账后自动清空）。
  * 机械战报不算「答」——战报到场不打断等待经理人回话。
+ * D38.3 定案：撤回不改未答判定——撤回的是文本不是事实（墓碑只翻 UI 面，
+ * 机械层仍待答=诚实语义；已 kick 的轮照常走完）。别拿 recalled 过滤这里。
  */
 export function bridgeUnanswered(messages: ReadonlyArray<BridgeMessage>): BridgeMessage[] {
   const lastAgent = [...messages].reverse().find(m => m.kind === 'agent')

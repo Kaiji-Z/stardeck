@@ -207,10 +207,10 @@ export async function runConnect(host: string, opts: RunConnectOptions = {}): Pr
     seat = await fetch(`${base}/warroom/api/proxy/seats`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(5000) })
       .then(r => r.json() as Promise<{ ok?: boolean; seatId?: string; token?: string; error?: string }>)
   } catch (err) {
-    return { ok: false, base, lines: [], error: `签席失败：${err instanceof Error ? err.message : String(err)}` }
+    return { ok: false, base, lines: panelLines, error: `签席失败：${err instanceof Error ? err.message : String(err)}` }
   }
   if (seat.ok !== true || typeof seat.token !== 'string' || typeof seat.seatId !== 'string') {
-    return { ok: false, base, lines: [], error: `签席被拒：${seat.error ?? JSON.stringify(seat)}` }
+    return { ok: false, base, lines: panelLines, error: `签席被拒：${seat.error ?? JSON.stringify(seat)}` }
   }
   const args: ProxyConnectArgs = {
     token: seat.token,

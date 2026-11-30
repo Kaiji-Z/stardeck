@@ -104,8 +104,11 @@ export function loadConfig(overrides: Partial<StardeckConfig> = {}): StardeckCon
   const env = process.env
   const pick = (f: unknown, e: string | undefined, d: string): string => (typeof e === 'string' && e !== '' ? e : (typeof f === 'string' && f !== '' ? f : d))
   const stateDir = pick(file.stateDir, env.STARDECK_STATE_DIR, stardeckHome())
+  // port 数值键归一（2026-12 审计轮）：坏值（如 "3970x"）NaN 直进 listen 会抛
+  // 原生 RangeError——本文件其余键都有 pick/boolPick 教学化，数值键补齐防线。
+  const portRaw = Number(env.STARDECK_PORT ?? file.port ?? 3970)
   const cfg: StardeckConfig = {
-    port: Number(env.STARDECK_PORT ?? file.port ?? 3970),
+    port: Number.isFinite(portRaw) && portRaw > 0 ? portRaw : 3970,
     stateDir,
     warRoot: pick(file.warRoot, env.STARDECK_WAR_ROOT, join(stateDir, 'tasks')),
     executor: pick(file.executor, env.STARDECK_EXECUTOR, 'opencode'),

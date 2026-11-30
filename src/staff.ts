@@ -559,7 +559,16 @@ type ProxyBlockKind = '命令' | '定夺' | '图景' | '撤令' | '重派' | '�
 interface RawProxyBlock { kind: ProxyBlockKind; arg?: string; verdict?: '通过' | '打回'; lines: string[] }
 
 function stripEmphasisLine(s: string): string {
-  return s.replace(/^\*{1,3}|_{1,3}/, '').replace(/\*{1,3}|_{1,3}$/, '').trim()
+  // 分场景锚定（2026-12 审计轮）：行首/行尾包裹照剥（glm-5.3 风格容忍）；头行
+  // 中段的强调只剥紧贴【】的闭包裹（`**【撤令】**（cmd-x）`——D28 容忍测试的
+  // 承重语义），不再无差别吞行中段（含 `_` 的 id 如 `cmd-abc_123` 曾被吃成
+  // `cmd-abc123`、行中加粗被咬掉半对）。
+  return s
+    .replace(/^(\*{1,3}|_{1,3})/, '')
+    .replace(/(\*{1,3}|_{1,3})$/, '')
+    .replace(/\*{1,3}(?=【)/, '')
+    .replace(/(?<=】)\*{1,3}/, '')
+    .trim()
 }
 
 function parseProxyBlocks(text: string): RawProxyBlock[] {

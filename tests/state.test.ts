@@ -1,13 +1,13 @@
 /**
  * B1-件④ 全局状态 tiny-pointer——缺文件默认态 / 坏 JSON 降级 / save→load 往返 /
- * resolveStateDir 三分支（显式 path / DSH_HOME / 家目录缺省）。
+ * 原子写（resolveStateDir 的 DSH_HOME 宿主面已随独立形态退役，2026-12 审计轮）。
  */
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { loadWarState, resolveStateDir, saveWarState, stateFilePath } from '../src/state.ts'
+import { loadWarState, newCampaignId, saveWarState, stateFilePath } from '../src/state.ts'
 
 function tmpDir(): string {
   return mkdtempSync(join(tmpdir(), 'warroom-state-'))
@@ -52,25 +52,10 @@ test('件④/对抗审查 A4（插件仓回流）: 原子写——tmp 中转不�
   }
 })
 
-test('件④: resolveStateDir 三分支', () => {
-  // 显式 statePath → 其 dirname（node dirname 保留输入的分隔符风格）。
-  assert.equal(resolveStateDir('D:/x/y/state.json'), 'D:/x/y')
-  // DSH_HOME 环境变量 → <home>/warroom-plugin。
-  const saved = process.env.DSH_HOME
-  try {
-    process.env.DSH_HOME = 'D:/dshhome'
-    assert.equal(resolveStateDir(''), join('D:/dshhome', 'warroom-plugin'))
-  } finally {
-    if (saved === undefined) delete process.env.DSH_HOME
-    else process.env.DSH_HOME = saved
-  }
-  // 都没有 → ~/.dsh/warroom-plugin（只断言尾段，家目录平台差异不硬编码）。
-  const saved2 = process.env.DSH_HOME
-  try {
-    delete process.env.DSH_HOME
-    const fallback = resolveStateDir('')
-    assert.ok(fallback.endsWith(join('.dsh', 'warroom-plugin')), fallback)
-  } finally {
-    if (saved2 !== undefined) process.env.DSH_HOME = saved2
-  }
+test('件④/2026-12 审计轮: newCampaignId 8hex 随机尾——与 directives 同款防碰撞', () => {
+  const stamp = new Date('2026-12-01T10:00:00Z')
+  const ids = new Set(Array.from({ length: 200 }, () => newCampaignId(stamp)))
+  // 同秒批量 200 个：8hex 碰撞概率 ~200²/2/16⁸≈7e-6——实测应零碰撞。
+  assert.equal(ids.size, 200, '同秒 200 个 id 零碰撞')
+  for (const x of ids) assert.match(x, /^\d{8}-\d{6}-[0-9a-f]{8}$/, 'id 形如 <日期8>-<时间6>-<8hex>')
 })

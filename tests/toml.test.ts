@@ -31,6 +31,11 @@ test('hash inside quotes is not a comment', () => {
   assert.equal(tables.get('')?.a, 'value # not comment')
 })
 
+test('basic string 内转义引号不提前出串——其后 # 不被误当注释（2026-12 审计轮）', () => {
+  const tables = parseToml('k = "a\\"# b"')
+  assert.equal(tables.get('')?.k, 'a"# b', '\\\" 不再提前闭合基本串，# 保住为值的一部分')
+})
+
 test('malformed lines throw with line numbers', () => {
   assert.throws(() => parseToml('no equals sign here'), TomlError)
   assert.throws(() => parseToml('a = "unterminated'), TomlError)

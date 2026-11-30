@@ -7,6 +7,7 @@
  */
 
 import { realpathSync } from 'node:fs'
+import { isActiveUnit } from './events.ts'
 import type { CampaignState, TaskStatus, UnitRecord } from './types.ts'
 
 /**
@@ -37,9 +38,11 @@ export function frontsOverlap(a: string, b: string): boolean {
   return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`)
 }
 
-/** Units that still hold their fronts (deployed, not recalled/settled). */
+/** Units that still hold their fronts (deployed, not recalled/settled). 单源：
+ * 复用 events.isActiveUnit（2026-12 审计轮）——此前与 events.ts 各持一份逐字
+ * 同判的谓词，第三种离役态一到必分叉。 */
 export function activeUnits(campaign: CampaignState): UnitRecord[] {
-  return [...campaign.units.values()].filter(u => u.recalled === undefined && u.settled === undefined)
+  return [...campaign.units.values()].filter(isActiveUnit)
 }
 
 export type DeployCheck = { ok: true } | { ok: false; reason: string }

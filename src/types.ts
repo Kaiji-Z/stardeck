@@ -151,13 +151,15 @@ export type TaskStatus = 'draft' | 'published' | 'in_progress' | 'reported' | 'f
 /** Bounty quality tier — the WoW rarity color language for task complexity. */
 export type QualityTier = 'common' | 'fine' | 'rare' | 'epic' | 'legendary'
 
-/** Tier registry the UI and the staff share (label = 任务令板文案). */
-export const QUALITY_TIERS: ReadonlyArray<{ readonly tier: QualityTier; readonly label: string; readonly colorVar: string }> = [
-  { tier: 'common', label: '普通', colorVar: '--dsw-alias-label-secondary' },
-  { tier: 'fine', label: '精良', colorVar: '--dsw-alias-state-success-label' },
-  { tier: 'rare', label: '稀有', colorVar: '--dsw-alias-state-business-primary' },
-  { tier: 'epic', label: '史诗', colorVar: '--dsw-alias-state-warn-label' },
-  { tier: 'legendary', label: '传说', colorVar: '--dsw-alias-state-danger-label' },
+/** Tier registry the UI and the staff share (label = 任务令板文案)。colorVar 已随
+ * D38 设计语言换血退役（2026-12 审计轮）——芯片色走 styles.ts 的 quality-tier
+ * 令牌族，指向已删除 `--dsw-*` 变量的死数据不再误导。 */
+export const QUALITY_TIERS: ReadonlyArray<{ readonly tier: QualityTier; readonly label: string }> = [
+  { tier: 'common', label: '普通' },
+  { tier: 'fine', label: '精良' },
+  { tier: 'rare', label: '稀有' },
+  { tier: 'epic', label: '史诗' },
+  { tier: 'legendary', label: '传说' },
 ]
 
 /** KillCredit evidence a commander must attach to war_submit — the system

@@ -42,10 +42,13 @@ export class TomlError extends Error {
 
 function stripComment(line: string): string {
   // A '#' inside a quoted string must not start a comment; scan respecting quotes.
+  // 基本串内 `\"` 转义直通（2026-12 审计轮）：否则 `key = "a\"# b"` 在 `\"`
+  // 提前出串、其后 `#` 被误当注释——静默错值比解析失败更糟。
   let inBasic = false
   let inLiteral = false
   for (let i = 0; i < line.length; i++) {
     const ch = line[i]
+    if (inBasic && ch === '\\') { i++; continue }
     if (ch === '"' && !inLiteral) inBasic = !inBasic
     else if (ch === "'" && !inBasic) inLiteral = !inLiteral
     else if (ch === '#' && !inBasic && !inLiteral) return line.slice(0, i)

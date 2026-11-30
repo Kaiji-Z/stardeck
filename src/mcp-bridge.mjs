@@ -12,6 +12,7 @@
  * STARDECK_AGENT（war 面）/ STARDECK_PROXY_TOKEN（proxy 面）。
  */
 import readline from 'node:readline'
+import { readFileSync } from 'node:fs'
 
 const argv = process.argv.slice(2)
 let face = 'war'
@@ -25,6 +26,11 @@ if (face !== 'war' && face !== 'proxy') {
 const HTTP = process.env.STARDECK_HTTP ?? 'http://127.0.0.1:3970'
 const AGENT = process.env.STARDECK_AGENT ?? 'anonymous'
 const TOKEN = process.env.STARDECK_PROXY_TOKEN ?? ''
+
+// serverInfo.version 如实上报包版本（曾钉死 0.1.0）：dev=src/ 与发布=dist/ 两种
+// 布局的 package.json 都在 ../；读不到（如裁剪包）按 0.0.0 兜底。
+let PKG_VERSION = '0.0.0'
+try { PKG_VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version ?? PKG_VERSION } catch { /* 无包元数据 */ }
 
 const rl = readline.createInterface({ input: process.stdin })
 const send = obj => process.stdout.write(`${JSON.stringify(obj)}\n`)
@@ -48,7 +54,7 @@ async function handle(msg) {
   const { id, method } = msg
   const params = msg.params ?? {}
   if (method === 'initialize') {
-    return { jsonrpc: '2.0', id, result: { protocolVersion: params.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: face === 'proxy' ? 'stardeck-proxy' : 'stardeck', version: '0.1.0' } } }
+    return { jsonrpc: '2.0', id, result: { protocolVersion: params.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: face === 'proxy' ? 'stardeck-proxy' : 'stardeck', version: PKG_VERSION } } }
   }
   if (method === 'ping') return { jsonrpc: '2.0', id, result: {} }
   if (face === 'proxy') {

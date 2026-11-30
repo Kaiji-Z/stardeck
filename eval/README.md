@@ -5,7 +5,7 @@ VERIFICATION.md §8.4 的落地：任务回报质量 / KillCredit 诚实性 / �
 
 ## 裁判接线
 
-- 裁判模型：`glm-5.2`（项目主 2026-08-24 裁定：同模型 + 隔离提示词的妥协方案）。
+- 裁判模型：`glm-5.3`（项目主 2026-08-24 裁定「同模型 + 隔离提示词」；原 glm-5.2 已于 2026-10-20 撤型，D29 起换 5.3——与 eval/promptfooconfig.yaml 同步）。
 - 接口：任意 OpenAI 兼容网关，两个环境变量：
 
 ```bash
@@ -17,9 +17,9 @@ pnpm verify:eval
 - 无上述环境变量、或 promptfoo 未安装时，`verify:eval` **显式 SKIP**（打印原因、
   退出码 0 但带 SKIP 标记）——pending tool readiness，绝不静默当作已验证。
 - **本机网关（2026-08-31 首弹实测定案）**：本地 env 文件（Z_AI_BASE_URL /
-  Z_AI_API_KEY，z.ai OpenAI 兼容端点，Z_AI_MODEL=glm-5.2）映射 OPENAI_* 即用：
+  Z_AI_API_KEY，z.ai OpenAI 兼容端点，Z_AI_MODEL=glm-5.3）映射 OPENAI_* 即用：
   `set -a; source <你的本地 env 文件>; set +a; export OPENAI_BASE_URL="$Z_AI_BASE_URL" OPENAI_API_KEY="$Z_AI_API_KEY"`。
-  **坑**：该网关 glm-5.2 默认开 thinking——推理吃光输出预算，判决 JSON 截断、断言
+  **坑**：该网关 GLM 默认开 thinking（5.2 时代实测，5.3 同）——推理吃光输出预算，判决 JSON 截断、断言
   兜底 0 分假败；修法=provider `config.passthrough.thinking.type=disabled`（promptfoo
   config 不透传任意字段，必须走 passthrough）+ 断言双向收紧（无 `{"achieve"` 真 JSON
   即 FAIL，防空输出假阳性）。断言抽取取「最后一个 {"achieve"」段，防思考文本花括号误配。

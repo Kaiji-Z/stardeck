@@ -25,7 +25,10 @@ const loadEnvKey = (k: string): string => {
 }
 const base = loadEnvKey('Z_AI_BASE_URL').replace(/\/+$/, '')
 const apiKey = loadEnvKey('Z_AI_API_KEY')
-const model = process.env.STARDECK_SHIM_MODEL ?? loadEnvKey('Z_AI_MODEL') ?? 'glm-5.2'
+// 字面兜底必须用 ||（2026-12 审计轮）：loadEnvKey 缺 key 返回 ''，空串非 nullish
+// ——`??` 短路使兜底永不生效、'' 直传 startCodexShim 与 -m。缺省模型同步翻新
+// glm-5.2→glm-5.3（5.2 已于 2026-10-20 撤型）。
+const model = process.env.STARDECK_SHIM_MODEL || loadEnvKey('Z_AI_MODEL') || 'glm-5.3'
 if (base === '' || apiKey === '') {
   console.error('实弹门前置缺失：Z_AI_BASE_URL / Z_AI_API_KEY（env 或 --env 文件）——诚实 SKIP 绝不放行。')
   process.exit(2)

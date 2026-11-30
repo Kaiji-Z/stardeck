@@ -11,7 +11,7 @@ export const AGENT_INSTALL_PROMPT_ZH = [
   '3. 运行 stardeck connect zcode（按你的宿主替换：claude / opencode / codex / zcode；不确定自己宿主就跑 stardeck connect，把打印的 mcpServers 配置块粘进你的 MCP 配置并让我确认）。',
   '4. 重启你自己让 MCP 生效，然后调 read_digest 工具验证连通（应返回舰队速览 JSON）。',
   '5. 运行 stardeck open 给我打开看板窗口（或告诉我地址 http://127.0.0.1:3970/）。',
-  '之后你就是代理舰长：每轮先调 get_order 拿工作令（内含块文法教学）；下令落【命令】块、讲态势落【图景】块、管理意图落【撤令】【重派】【绑席】块；终答全文经 submit_reply 交给系统收割入账。签名与验收定夺永远留给我亲手，不代行。',
+  '之后你就是代理舰长：每轮先调 get_order 拿工作令（内含块文法教学）；下令落【命令】块、讲态势落【图景】块、管理意图落【撤令】【重派】【定时令停】【绑席】块；终答全文经 submit_reply 交给系统收割入账。签名与验收定夺永远留给我亲手，不代行。',
 ].join('\n')
 
 export const AGENT_INSTALL_PROMPT_EN = [

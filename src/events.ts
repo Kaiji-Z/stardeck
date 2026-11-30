@@ -7,9 +7,12 @@
 
 import { mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { appendJsonl } from './jsonl.ts'
+import { appendJsonl, appendJsonlBatch } from './jsonl.ts'
 import { readJsonlCached } from './fold-cache.ts'
 import type { AttemptRecord, CampaignState, UnitRecord, WarEvent } from './types.ts'
+
+/** campaigns 目录路径（读侧专用）：不再 mkdir——缺目录=零任务，属常态非错误。 */
+const campaignsDirOf = (stateDir: string): string => join(stateDir, 'campaigns')
 
 /** Ensure the campaigns directory exists and return its path. */
 export function ensureCampaignsDir(stateDir: string): string {
@@ -26,17 +29,29 @@ export function appendEvent(stateDir: string, event: WarEvent): void {
   appendJsonl(file, event)
 }
 
+/** 批量追加（一次 write，写级原子）：「两枚事件要么一起可见、要么一起不可见」
+ * 的成对动作（如 记败+重派）走这里——崩断不再留悬挂中间态。同一批必须同
+ * campaign（同文件）。 */
+export function appendEvents(stateDir: string, events: ReadonlyArray<WarEvent>): void {
+  if (events.length === 0) return
+  const file = join(ensureCampaignsDir(stateDir), `${events[0]!.campaignId}.jsonl`)
+  appendJsonlBatch(file, events)
+}
+
 /** Read and parse a campaign's events; malformed lines are skipped, not fatal.
- * B1-件③：经 mtime+size 指纹缓存（未变更零重读；append 必失效）。 */
+ * B1-件③：经 mtime+size 指纹缓存（未变更零重读；append 必失效）。
+ * 读侧不再付 mkdirSync（2026-12 审计轮）——每次读账本都 recursive mkdir 是
+ * 无谓 IO（fold-cache 命中也躲不掉）；缺文件 readJsonlCached 本就返回 []。 */
 export function readEvents(stateDir: string, campaignId: string): WarEvent[] {
-  const file = join(ensureCampaignsDir(stateDir), `${campaignId}.jsonl`)
+  const file = join(campaignsDirOf(stateDir), `${campaignId}.jsonl`)
   return readJsonlCached(file, line => JSON.parse(line) as WarEvent)
 }
 
-/** List every campaign id that has a log file. */
+/** List every campaign id that has a log file（缺目录=[]，不再 mkdir）。 */
 export function listCampaignIds(stateDir: string): string[] {
-  const dir = ensureCampaignsDir(stateDir)
-  return readdirSync(dir)
+  let names: string[]
+  try { names = readdirSync(campaignsDirOf(stateDir)) } catch { return [] }
+  return names
     .filter(f => f.endsWith('.jsonl'))
     .map(f => f.slice(0, -'.jsonl'.length))
     .sort()

@@ -55,7 +55,7 @@ export function mergeLoopEnv(env: NodeJS.ProcessEnv, cfg: { model: string; baseU
 
 export interface ProxyLoopDeps {
   /** 只读投影闭包（daemon 传入——与 MCP 座席面 read_* 同源同数据）。 */
-  reads: { board: () => Promise<unknown>; digest: () => Promise<unknown>; ledger: () => Promise<unknown> }
+  reads: { board: () => Promise<unknown>; digest: () => Promise<unknown>; ledger: (limit?: number) => Promise<unknown> }
   onTextDelta?: (delta: string) => void
   /** D36 思考流（lookatstudy/DSH 同形）：模型 reasoning 增量（GLM 的
    *  reasoning_content 经 @ai-sdk/openai-compatible 映射为 reasoning part）。 */
@@ -133,9 +133,11 @@ function readTools(deps: ProxyLoopDeps, counter: { n: number }): ToolSet {
       execute: async () => { counter.n++; return deps.reads.digest() },
     }),
     read_ledger: tool({
-      description: '读近期账本切片（只读）：命令尾 30+任务尾 30，按时间升序。',
-      inputSchema: z.object({}),
-      execute: async () => { counter.n++; return deps.reads.ledger() },
+      // 与 MCP 座席面同名同义同参（2026-12 审计轮对齐）：座席面有 limit 1-200
+      // 缺省 30，loop 版此前钉死尾 30——同一件工具两处手感不一致。
+      description: '读近期账本切片（只读）：命令尾 N+任务尾 N，按时间升序（limit 1-200，缺省 30）。',
+      inputSchema: z.object({ limit: z.number().int().min(1).max(200).optional().describe('每类条数上限 1-200，缺省 30') }),
+      execute: async args => { counter.n++; return deps.reads.ledger(args.limit) },
     }),
   }
 }

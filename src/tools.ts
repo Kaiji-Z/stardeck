@@ -24,7 +24,7 @@ import { join, relative, resolve, isAbsolute } from 'node:path'
 import { appendDirectiveEvent, loadDirectives, overrideMarkerOf, type DirectiveGrade } from './directives.ts'
 import { registerPlanet } from './planets.ts'
 import { appendDossierEntry, dossierEntryFor } from './dossier.ts'
-import { appendEvent, ensureCampaignsDir, foldCampaign, isActiveUnit, isPassVerdict, listCampaignIds, loadCampaign, readEvents } from './events.ts'
+import { appendEvent, appendEvents, ensureCampaignsDir, foldCampaign, isActiveUnit, isPassVerdict, listCampaignIds, loadCampaign, readEvents } from './events.ts'
 import { appendJsonlBatch } from './jsonl.ts'
 import { assertCronUsable } from './schedule.ts'
 import { checkClaim, checkDeployment, conscriptPlan, depsUnsatisfied, normalizeFront, sameWorkspace, workspaceConflict } from './rules.ts'
@@ -908,9 +908,11 @@ export function warTools(deps: WarToolsDeps) {
         throw new Error('令牌不匹配：这不是当前尝试的令牌（attempt_id 须为 war_claim 回执的完整令牌，UUID 全形）。请重新 war_claim 后再操作。')
       }
       const attempts = task.attempts
-      appendEvent(deps.stateDir, { type: 'task_attempt_failed', ts: new Date().toISOString(), campaignId: args.task_id, reason: args.reason, from: commander.id })
+      // 记败+重派/终局一次写（2026-12 审计轮，写级原子）：崩断不再留「已记败
+      // 未重派」的悬挂中间态。
+      const failedEv = { type: 'task_attempt_failed' as const, ts: new Date().toISOString(), campaignId: args.task_id, reason: args.reason, from: commander.id }
       if (attempts < deps.maxAttempts) {
-        appendEvent(deps.stateDir, { type: 'task_requeued', ts: new Date().toISOString(), campaignId: args.task_id, reason: `第 ${attempts} 次尝试失败：${args.reason}` })
+        appendEvents(deps.stateDir, [failedEv, { type: 'task_requeued', ts: new Date().toISOString(), campaignId: args.task_id, reason: `第 ${attempts} 次尝试失败：${args.reason}` }])
         // B1-重派死锁修复（插件仓回流 P0）：task_requeued 后任务恰回 published
         // ——spawn-once 守卫（本仓形态=ExecutorRegistry 的活进程判定）不显式
         // 释放就永不放行重派征召（调用 war_fail 的执行者进程自身还在役），
@@ -928,7 +930,7 @@ export function warTools(deps: WarToolsDeps) {
         }
         return { taskId: args.task_id, status: 'published', attempts, maxAttempts: deps.maxAttempts, next }
       }
-      appendEvent(deps.stateDir, { type: 'task_failed', ts: new Date().toISOString(), campaignId: args.task_id, reason: `第 ${attempts} 次尝试失败：${args.reason}（重试上限 ${deps.maxAttempts} 已用尽）` })
+      appendEvents(deps.stateDir, [failedEv, { type: 'task_failed', ts: new Date().toISOString(), campaignId: args.task_id, reason: `第 ${attempts} 次尝试失败：${args.reason}（重试上限 ${deps.maxAttempts} 已用尽）` }])
       recordDossier(deps, args.task_id)
       // B1-件⑤ 孤儿 GC：终态清征召器账。
       deps.commander.forget?.(args.task_id)

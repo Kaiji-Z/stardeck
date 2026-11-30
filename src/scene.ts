@@ -27,9 +27,12 @@ interface ParsedScene {
   cards: SceneCard[]
 }
 
-/** 剥 markdown 强调包裹（`**粗体**`/`*斜*`——glm-5.3 实弹风格变体）。 */
+/** 剥 markdown 强调包裹（`**粗体**`/`*斜*`——glm-5.3 实弹风格变体）。
+ * 两支都必须锚定（2026-12 审计轮）：未锚定的支会吞行中段——`cmd-abc_123`
+ * 被吃成 `cmd-abc123`、`看 **加粗** 效果` 被咬掉半个加粗对；编号变形则卡片
+ * 对账假拒收。 */
 function stripEmphasis(s: string): string {
-  return s.replace(/^\*{1,3}|_{1,3}/, '').replace(/\*{1,3}|_{1,3}$/, '').trim()
+  return s.replace(/^(\*{1,3}|_{1,3})/, '').replace(/(\*{1,3}|_{1,3})$/, '').trim()
 }
 
 export function escapeHtml(s: string): string {

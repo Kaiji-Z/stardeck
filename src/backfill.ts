@@ -13,14 +13,17 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { loadDirectives } from './directives.ts'
 import { listCampaignIds, loadCampaign } from './events.ts'
-import { readAttachMap, writeAttachMapEntry, type AttachEntry } from './executor.ts'
+import { readAttachMap, writeAttachMapEntry, zcodeSessionIdFromLine, type AttachEntry } from './executor.ts'
 
 /** 日志文本里的首个原生会话号（三席模式判型：ses_=opencode / sess_=zcode / 裸 uuid=claude）。 */
 export function sessionIdFromLog(text: string): { sessionId: string; executor: string } | null {
   const oc = text.match(/"sessionID":"(ses_[A-Za-z0-9]+)"/)
   if (oc !== null) return { sessionId: oc[1]!, executor: 'opencode' }
-  const zc = text.match(/"sessionId":"(sess_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"/)
-  if (zc !== null) return { sessionId: zc[1]!, executor: 'zcode' }
+  // zcode 判型单源复用捕获器（2026-12 审计轮）：曾自持一条更严的正则（不容忍
+  // 冒号后空白、钉死纯小写 uuid 形）——引擎升级后行钩捕获照常工作而 backfill
+  // 静默漏补（无声降级无人察觉）。
+  const zc = zcodeSessionIdFromLine(text)
+  if (zc !== null) return { sessionId: zc, executor: 'zcode' }
   const cl = text.match(/"session_id":"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"/)
   if (cl !== null) return { sessionId: cl[1]!, executor: 'claude' }
   return null

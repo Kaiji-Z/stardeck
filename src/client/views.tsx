@@ -21,7 +21,7 @@ import { agingLeader, collectInbox, formatWait, inboxGrowthAnnounce, type InboxI
 import { clarifyCovered, clarifyProse } from './clarify-gate.ts'
 import { visitDelta, type VisitDelta } from './visit.ts'
 import { applyBattlefieldMarker, applyGradeMarker, displayTitleOf, stalledOnUserPlan, type ComposerGrade } from './preflight.ts'
-import { galaxyLayout, garrisonOf, hqMoonPos, HQ_POS, moonPos, StarfieldMap, workspaceCreationOrder } from './starfield.tsx'
+import { galaxyLayout, hqMoonPos, HQ_POS, moonPos, StarfieldMap, workspaceCreationOrder } from './starfield.tsx'
 import { Warzone } from './starfield3d.tsx'
 import { attemptPhaseOf, warLogOf, type WzBridgePlanet, type WzBridgeSquad, type WzLogFeedItem, type WzFrontNode } from './warzone-scene.ts'
 import { commandTasks, frontsOf, frontOfTaskMap, greedyRootHues, wsKeyOf, UNGROUPED_WS_KEY, type WarFront, type WzBridgeFrontLite } from './front.ts'
@@ -1989,12 +1989,12 @@ export function FocusPage(props: { cmd: BoardCommand; chain: BoardTask[]; status
                 createElement('span', { className: 'war-cd-stage-name' }, activeCopy().sources.inputsTitle),
                 createElement('span', { className: 'war-cd-stage-conc' },
                   cmd.origin !== null && cmd.origin.url !== null
-                    ? createElement('a', { href: cmd.origin.url, target: '_blank', rel: 'noopener noreferer' }, cmd.origin.url)
+                    ? createElement('a', { href: cmd.origin.url, target: '_blank', rel: 'noopener noreferrer' }, cmd.origin.url)
                     : '')),
               ...cmd.inputs.map(inp => createElement('div', { key: inp.ts, className: 'war-sub-row' },
                 createElement('span', { className: 'war-sub-label' },
                   `${inp.author !== null ? activeCopy().sources.inputsFrom(inp.author) : ''} · ${relTime(inp.ts)}`,
-                  inp.url !== null ? createElement('a', { href: inp.url, target: '_blank', rel: 'noopener noreferer' }, ' ↗') : null),
+                  inp.url !== null ? createElement('a', { href: inp.url, target: '_blank', rel: 'noopener noreferrer' }, ' ↗') : null),
                 createElement('div', { className: 'war-sub-value' }, inp.text),
               )))
           : null,

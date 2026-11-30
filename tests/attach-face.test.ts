@@ -403,14 +403,22 @@ test('附着面：jump 端点 dry-run（真 daemon）——映射命中 409 缺�
   })
   assert.equal(res7.status, 404)
   // 绑定回执（定案「回执给一句」）：POST /fleet note 字段按席别交代模型语义。
+  // 双席正典（2026-12 审计轮）：此处曾用 gemini 验措辞——钉住的其实是「适配器
+  // 在册即可绑」的旧洞（gemini/qwen 双席不全不可绑）；回执措辞改用可绑席 claude，
+  // 并新增双席席诚实拒绝断言（可绑面硬门=bindableSeatIds，与 UI 门同源）。
   const res8 = await fetch(`${base}/warroom/api/fleet`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ executor: 'gemini', model: 'gemini-2.5-pro' }),
+    body: JSON.stringify({ executor: 'claude', model: 'glm-5.3' }),
   })
   assert.equal(res8.status, 200)
   const out8 = await res8.json() as { ok?: boolean; note?: string }
   assert.equal(out8.ok, true)
-  assert.ok((out8.note ?? '').includes('已按 gemini 语义透传'), `gemini 回执应含透传语义：${out8.note}`)
+  assert.ok((out8.note ?? '').includes('已按 claude 语义透传'), `claude 回执应含透传语义：${out8.note}`)
+  const res8b = await fetch(`${base}/warroom/api/fleet`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ executor: 'gemini', model: 'gemini-2.5-pro' }),
+  })
+  assert.equal(res8b.status, 400, 'gemini 双席不全——绑定诚实拒绝')
   const res9 = await fetch(`${base}/warroom/api/fleet`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ executor: 'zcode', model: 'whatever' }),

@@ -44,8 +44,11 @@ interface CliOptions {
 function parseArgs(argv: string[]): { command: string; options: CliOptions } {
   const [command = 'start', positional] = argv
   const options: CliOptions = {}
-  if (command === 'connect' && positional !== undefined) options.host = positional
-  for (let i = command === 'connect' && positional !== undefined ? 2 : 1; i < argv.length; i++) {
+  // 位置参数=旗名防御（2026-12 审计轮）：`connect --panel` 的 `--panel` 不再被
+  // 吞成 host（曾致 panel 旗静默失效、generic 面误出）。
+  const consumedHost = command === 'connect' && positional !== undefined && !positional.startsWith('--')
+  if (consumedHost) options.host = positional
+  for (let i = consumedHost ? 2 : 1; i < argv.length; i++) {
     const a = argv[i]!
     const next = argv[i + 1]
     if (a === '--port' && next !== undefined) { options.port = Number(next); i++ }

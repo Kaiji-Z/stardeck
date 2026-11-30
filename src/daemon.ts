@@ -16,11 +16,11 @@ import { warTools, type CommanderOps, type SubagentsServiceFace, type WorkspaceO
 import { loadRoster } from './units.ts'
 import { materializeTaskWorkspace, materializeInstanceWorkspace, releaseTaskWorkspace, resolveWorkspaceRoot } from './workspace.ts'
 import { runtimeFlags } from './flags.ts'
-import { appendEvent, listCampaignIds, loadCampaign } from './events.ts'
-import { appendDirectiveEvent, dueScheduledDirectives, loadDirectives, newDirectiveId } from './directives.ts'
+import { appendEvent, appendEvents, listCampaignIds, loadCampaign } from './events.ts'
+import { appendDirectiveEvent, appendDirectiveEventBatch, dueScheduledDirectives, loadDirectives, newDirectiveId } from './directives.ts'
 import { deliverViaOpencode, deliverViaRpc } from './steer.ts'
 import { conscriptPlan } from './rules.ts'
-import { detectOpencodeBin, detectCodexBin, detectPiBin, detectZcodeBin, detectClaudeBin, detectGeminiBin, detectDshBin, ADAPTERS, ExecutorRegistry, jumpArgs, buildTerminalCommand, readAttachMap, writeAttachMapEntry, piLatestSessionId, piSessionDirFor, seatAgentPrefix, type ExecutorSession, type AttachEntry } from './executor.ts'
+import { detectOpencodeBin, detectCodexBin, detectPiBin, detectZcodeBin, detectClaudeBin, detectGeminiBin, detectQwenBin, detectDshBin, ADAPTERS, ExecutorRegistry, jumpArgs, buildTerminalCommand, readAttachMap, writeAttachMapEntry, piLatestSessionId, piSessionDirFor, seatAgentPrefix, type ExecutorSession, type AttachEntry } from './executor.ts'
 import { readSessionHistory } from './history.ts'
 import { spawn } from 'node:child_process'
 import { staffWorklist, staffOrderFor, spawnStaffAgent, staffExecutorFor, harvestStaffDirectiveEvents, finalStaffReply, renderBriefForSign, CLARIFY_ROUNDS_CAP, proxyOrderFor, proxyCommandBlocksOf, proxyVerdictBlocksOf, proxySceneBlocksOf, proxyManagementBlocksOf, type StaffWorkItem } from './staff.ts'
@@ -120,36 +120,50 @@ export function startDaemon(configOverride: Partial<StardeckConfig> = {}): Daemo
   let activeExecutor = ADAPTERS[config.executor] !== undefined ? config.executor : 'opencode'
   let activeModel = config.model
   const binFor = (id: string): string =>
-    id === 'codex' ? detectCodexBin(config.executorBin) : id === 'pi' ? detectPiBin(config.executorBin) : id === 'zcode' ? detectZcodeBin(config.executorBin) : id === 'claude' ? detectClaudeBin(config.executorBin) : id === 'gemini' ? detectGeminiBin(config.executorBin) : id === 'dsh' ? detectDshBin(config.executorBin) : detectOpencodeBin(config.executorBin)
+    id === 'codex' ? detectCodexBin(config.executorBin) : id === 'pi' ? detectPiBin(config.executorBin) : id === 'zcode' ? detectZcodeBin(config.executorBin) : id === 'claude' ? detectClaudeBin(config.executorBin) : id === 'gemini' ? detectGeminiBin(config.executorBin) : id === 'qwen' ? detectQwenBin(config.executorBin) : id === 'dsh' ? detectDshBin(config.executorBin) : detectOpencodeBin(config.executorBin)
 
   // ---------- 执行者适配器 → CommanderOps（征召面） ----------
   // V24.1：编号前缀=席别（oc- 曾是全席硬编码遗留）；spawn 即上账席别
   // （task_conscripted），卡面徽标不依赖 attach-map 的会话捕获时机。
   const newAgentId = (seat: string, taskId: string): string => `${seatAgentPrefix(seat)}-${taskId}-${Date.now().toString(36)}`
+  // 在途预留（2026-12 审计轮）：闸门检查与 registry.register 之间隔着整个 spawn
+  // await——巡检对多任务 `void conscript(...)` 的同步前缀会全部过闸后才陆续注册
+  // （maxExecutors 形同虚设、同一任务可被双 spawn）。同步占坑+finally 摘除，
+  // 让满编/防双发语义覆盖 spawn 窗口。
+  const conscripting = new Set<string>()
   const conscript = async (task: CampaignState, _signal: AbortSignal): Promise<{ spawned: true; childId: string } | { spawned: false; reason: string }> => {
     if (task.workspacePath === undefined) return { spawned: false, reason: '任务无工作区——无从框定执行者' }
     if (registry.liveFor(task.campaignId) !== undefined) return { spawned: false, reason: '该任务已有在役执行者（spawn-once 守卫）' }
-    if (registry.live().length >= config.maxExecutors) return { spawned: false, reason: `执行者满编（${config.maxExecutors}）——排队等巡检补征` }
+    if (conscripting.has(task.campaignId)) return { spawned: false, reason: '该任务征召已在途（防双发预留）' }
+    if (registry.live().length + conscripting.size >= config.maxExecutors) return { spawned: false, reason: `执行者满编（${config.maxExecutors}${conscripting.size > 0 ? `，含在途 ${conscripting.size}` : ''}）——排队等巡检补征` }
     const adapter = ADAPTERS[activeExecutor] ?? ADAPTERS.opencode!
     const agentId = newAgentId(activeExecutor, task.campaignId)
-    appendEvent(stateDir, { type: 'task_conscripted', ts: new Date().toISOString(), campaignId: task.campaignId, executor: activeExecutor, agentId })
-    const session: ExecutorSession = await adapter.spawn({
-      taskId: task.campaignId,
-      title: task.title ?? task.intent,
-      acceptance: task.acceptance ?? '',
-      workspacePath: task.workspacePath,
-      http: base,
-      agentId,
-      model: activeModel,
-      modelProvider: config.modelProvider,
-      codexShimBase: config.codexShimBase,
-      credEnv,
-      executorBin: binFor(activeExecutor),
-      stateDir,
-    })
-    registry.register(session)
-    console.log(`[stardeck] 执行者应征 ${agentId} → 任务 ${task.campaignId}（日志 ${session.logPath}）`)
-    return { spawned: true, childId: agentId }
+    conscripting.add(task.campaignId)
+    try {
+      // task_conscripted 在 spawn 成功后落账（2026-12 审计轮）：此前 spawn 前
+      // 上账——spawn 抛错（bin 缺失/工作区坏配置）时事件已入账而注册表无记录，
+      // 巡检每 15s 补征再补一条，执行者环境坏掉期间账本无限涨废行。
+      const session: ExecutorSession = await adapter.spawn({
+        taskId: task.campaignId,
+        title: task.title ?? task.intent,
+        acceptance: task.acceptance ?? '',
+        workspacePath: task.workspacePath,
+        http: base,
+        agentId,
+        model: activeModel,
+        modelProvider: config.modelProvider,
+        codexShimBase: config.codexShimBase,
+        credEnv,
+        executorBin: binFor(activeExecutor),
+        stateDir,
+      })
+      appendEvent(stateDir, { type: 'task_conscripted', ts: new Date().toISOString(), campaignId: task.campaignId, executor: activeExecutor, agentId })
+      registry.register(session)
+      console.log(`[stardeck] 执行者应征 ${agentId} → 任务 ${task.campaignId}（日志 ${session.logPath}）`)
+      return { spawned: true, childId: agentId }
+    } finally {
+      conscripting.delete(task.campaignId)
+    }
   }
   const commander: CommanderOps = {
     conscript,
@@ -256,7 +270,9 @@ export function startDaemon(configOverride: Partial<StardeckConfig> = {}): Daemo
   // 收割路径（applyProxyReply）放行的 callTool 才过门（Stop-if 那根刺的正解）。
   const proxyAgentIds = new Set<string>()
   const proxySeatIds = new Set<string>(loadProxySeats(stateDir).map(s => s.seatId))
-  const proxyGateBless = new Set<string>()
+  // 在途祝福=引用计数（2026-12 审计轮）：同席并发收割（HTTP+MCP 同 token 连发）
+  // 时，Set 的先完成者 finally 摘除会拆掉仍在途者的祝福——并发下身份门自伤。
+  const proxyGateBless = new Map<string, number>()
   let proxyVerdictRuntime = config.proxyVerdict
   // D32 流式上屏：内置 loop 的打字机缓冲（onTextDelta 增量、入账/失手即清）。
   // SSE 帧随 seq 变化推送 {live}——会话态不进账本，读投影纪律不破。
@@ -433,7 +449,7 @@ export function startDaemon(configOverride: Partial<StardeckConfig> = {}): Daemo
       pushToStaff: (staffKey, text) => {
         const entry = readAttachMap(stateDir)[staffKey]
         if (entry === undefined || entry.executor !== 'pi') return
-        void deliverViaRpc({ bin: binFor('pi'), cwd: entry.workspacePath, sessionId: entry.sessionId, message: text, kind: 'follow_up' })
+        void deliverViaRpc({ bin: binFor('pi'), cwd: entry.workspacePath, sessionId: entry.sessionId, message: text, kind: 'follow_up', env: childEnv(credEnv, {}) })
           .then(out => { if (!out.ok) console.warn(`[stardeck] 判定回推未送达（${staffKey}）：${out.error ?? '未知'}——重拟工单会带驳回意见兜底`) })
           .catch(() => { /* best-effort */ })
       },
@@ -473,14 +489,16 @@ export function startDaemon(configOverride: Partial<StardeckConfig> = {}): Daemo
         if (session === undefined || session.exitCode === null) continue
         const task = loadCampaign(stateDir, c.taskId)
         const attempts = task.attempts
-        appendEvent(stateDir, { type: 'task_attempt_failed', ts: new Date().toISOString(), campaignId: c.taskId, reason: `执行者进程退出（stardeck 巡检回收，exit=${session.exitCode}）`, from: session.agentId })
+        // 记败+重派/终局一次写（2026-12 审计轮，写级原子）：崩断不再留「已记败
+        // 未重派」的悬挂中间态。
+        const failedEv = { type: 'task_attempt_failed' as const, ts: new Date().toISOString(), campaignId: c.taskId, reason: `执行者进程退出（stardeck 巡检回收，exit=${session.exitCode}）`, from: session.agentId }
         if (attempts < config.maxAttempts) {
-          appendEvent(stateDir, { type: 'task_requeued', ts: new Date().toISOString(), campaignId: c.taskId, reason: `第 ${attempts} 次尝试失联：执行者进程退出` })
+          appendEvents(stateDir, [failedEv, { type: 'task_requeued', ts: new Date().toISOString(), campaignId: c.taskId, reason: `第 ${attempts} 次尝试失联：执行者进程退出` }])
           // B1-重派死锁修复（插件仓回流）：判死回栏先释放 spawn-once 守卫
           //（本仓=registry 遗忘）——下一轮巡检补征段即可接手。
           registry.forgetTask(c.taskId)
         } else {
-          appendEvent(stateDir, { type: 'task_failed', ts: new Date().toISOString(), campaignId: c.taskId, reason: `第 ${attempts} 次尝试失联（重试上限 ${config.maxAttempts} 已用尽）` })
+          appendEvents(stateDir, [failedEv, { type: 'task_failed', ts: new Date().toISOString(), campaignId: c.taskId, reason: `第 ${attempts} 次尝试失联（重试上限 ${config.maxAttempts} 已用尽）` }])
           registry.forgetTask(c.taskId)
         }
       }
@@ -643,8 +661,11 @@ export function startDaemon(configOverride: Partial<StardeckConfig> = {}): Daemo
       for (const item of items) {
         const d = byId.get(item.commandId)
         if (d === undefined || d.status !== 'draft') continue
-        appendDirectiveEvent(stateDir, { type: 'directive_session_opened', ts: new Date().toISOString(), directiveId: d.id, staffSessionId: agentId })
-        appendDirectiveEvent(stateDir, { type: 'directive_received', ts: new Date().toISOString(), directiveId: d.id, staffSessionId: agentId })
+        // opened+received 一次写（写级原子——单收 opened 崩断会重出 draft 单）。
+        appendDirectiveEventBatch(stateDir, [
+          { type: 'directive_session_opened', ts: new Date().toISOString(), directiveId: d.id, staffSessionId: agentId },
+          { type: 'directive_received', ts: new Date().toISOString(), directiveId: d.id, staffSessionId: agentId },
+        ])
       }
       // D27：chat 附页退役——聊天对话归代理舰长席（proxyTick）；大副工单只带命令。
       staffSession = await spawnStaffAgent({
@@ -717,10 +738,15 @@ export function startDaemon(configOverride: Partial<StardeckConfig> = {}): Daemo
   /** D28③ 绑席核心（POST /fleet 与代理舰长【绑席】块共用）：校验→切运行态→
    * 落盘。坏席/契约席诚实拒绝（可绑面=bindableSeatIds）。 */
   const applyFleetBinding = (executor: string, model: string): { ok: true; note: string; persisted: boolean } | { ok: false; error: string } => {
-    if (ADAPTERS[executor] === undefined) {
-      return fleetSeatIds().includes(executor)
-        ? { ok: false, error: `${executor} 是契约席（spawn 适配器未实装——只登记可看，接入轮实装后开放绑定）。` }
-        : { ok: false, error: `未知舰队：${executor}（可绑：${bindableSeatIds().join(' | ')}）。` }
+    // 可绑面硬门（2026-12 审计轮）：此前只查 ADAPTERS——gemini/qwen 有适配器但
+    // 双席不全，裸 POST /fleet（或 config 直写重启）能绑上且 binFor 无 qwen 分支
+    // → 必败进巡检重派循环。门与 UI 绑定门同源：bindableSeatIds（双席判别式）。
+    if (!bindableSeatIds().includes(executor)) {
+      return ADAPTERS[executor] === undefined
+        ? (fleetSeatIds().includes(executor)
+          ? { ok: false, error: `${executor} 是契约席（spawn 适配器未实装——只登记可看，接入轮实装后开放绑定）。` }
+          : { ok: false, error: `未知舰队：${executor}（可绑：${bindableSeatIds().join(' | ')}）。` })
+        : { ok: false, error: `${executor} 双席不全（外勤/大副通道未全通）——暂不可绑（可绑：${bindableSeatIds().join(' | ')}）。` }
     }
     activeExecutor = executor
     activeModel = model // 空串=执行者自身默认（POST /fleet 既有语义——绑定即覆写）
@@ -736,8 +762,12 @@ export function startDaemon(configOverride: Partial<StardeckConfig> = {}): Daemo
   /** 对外入口：在途祝福包裹——本函数是代理身份 callTool 的唯一合法通道，
    *  伪造 agentId 直打 /tools/call 因无祝福过不了门。 */
   const applyProxyReply = async (agentId: string, reply: string, sessionId?: string, meta?: BridgeMessageMeta): Promise<ProxyHarvest> => {
-    proxyGateBless.add(agentId)
-    try { return await applyProxyReplyBlessed(agentId, reply, sessionId, meta) } finally { proxyGateBless.delete(agentId) }
+    proxyGateBless.set(agentId, (proxyGateBless.get(agentId) ?? 0) + 1)
+    try { return await applyProxyReplyBlessed(agentId, reply, sessionId, meta) } finally {
+      const n = (proxyGateBless.get(agentId) ?? 1) - 1
+      if (n <= 0) proxyGateBless.delete(agentId)
+      else proxyGateBless.set(agentId, n)
+    }
   }
   const applyProxyReplyBlessed = async (agentId: string, reply: string, sessionId?: string, meta?: BridgeMessageMeta): Promise<ProxyHarvest> => {
     const ts = new Date().toISOString()
@@ -827,8 +857,9 @@ export function startDaemon(configOverride: Partial<StardeckConfig> = {}): Daemo
     }
     return { commands, commandDropped: dropped, sceneArtifact, sceneRejected, management, managementDropped: mgmtDropped, verdicts, verdictsRejected }
   }
-  const harvestProxyReply = async (agentId: string): Promise<void> => {
-    const reply = finalStaffReply(stateDir, agentId)
+  const harvestProxyReply = async (agentId: string, replyKnown?: string): Promise<void> => {
+    // replyKnown=调用方已取过的终答（续跑路径）——免二次全量读会话存档。
+    const reply = replyKnown ?? finalStaffReply(stateDir, agentId)
     if (reply === null) return
     const entry = readAttachMap(stateDir)[agentId]
     await applyProxyReply(agentId, reply, entry?.sessionId)
@@ -917,7 +948,7 @@ export function startDaemon(configOverride: Partial<StardeckConfig> = {}): Daemo
                 proxyResumeRetryAfter = Date.now() + 120_000
                 return
               }
-              await harvestProxyReply(lastProxy.agentId!)
+              await harvestProxyReply(lastProxy.agentId!, reply)
               if (resumePackTs !== undefined) proxyWatermark = resumePackTs
               console.log(`[stardeck] 代理舰长续跑回话入账（${reply.length} 字，resume）`)
             } catch (err) {
@@ -957,7 +988,7 @@ export function startDaemon(configOverride: Partial<StardeckConfig> = {}): Daemo
           reads: {
             board: async () => ({ commands: directiveProjection(stateDir), tasks: boardProjection(stateDir) }),
             digest: () => bridgeDigest(stateDir),
-            ledger: () => ledgerSlice(stateDir),
+            ledger: (limit?: number) => ledgerSlice(stateDir, limit ?? 30, limit ?? 30),
           },
           // D32 打字机：增量推进 live 缓冲——SSE 帧随 seq 推 {live}，浮窗逐字上屏。
           onTextDelta: d => { proxyLive.text += d; proxyLive.seq += 1 },

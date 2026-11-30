@@ -9,7 +9,7 @@ importers:
   .:
     dependencies:
       '@ai-sdk/openai-compatible':
-        specifier: ^1.0.58
+        specifier: 1.0.58
         version: 1.0.58(zod@3.25.76)
       ai:
         specifier: ^5.0.278

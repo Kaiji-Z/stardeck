@@ -3,6 +3,40 @@
 本仓遵循 [Keep a Changelog 1.1](https://keepachangelog.com/zh-CN/1.1.0/)；版本号 pre-1.0 用 `0.<里程碑>.<迭代>-<刀>`（继承 warroom 版本方案）。**发版门**：平时只往 `[Unreleased]` 积条目，项目主明说「发版」才落版本头（tag→.github/workflows/publish.yml OIDC trusted publishing 直发 npm，落版本头同时推进 package.json）。
 
 
+## [Unreleased]
+
+### Fixed（2026-12-01 全仓审计轮：六路并行审计→逐条亲证→确定项修复）
+
+- **credEnv 第五缺口（daemon `pushToStaff` 判定回推漏带 env）**：K17 计划驳回回推的 pi RPC 续跑子进程零凭证起跑（key 只存 config.loop 时模型调用必败）——与 0.9.2-1 三适配器漏传完全同类。修=补 `env: childEnv(credEnv, {})`；回归钉升格 executor-face：daemon 侧每处 `deliverVia*` 调用必须透传 credEnv（源文本钉）。
+- **舰队绑定门穿透**：`applyFleetBinding` 只查 ADAPTERS 在册，gemini/qwen 经裸 POST /fleet（或 config 直写重启）可绑上，而 `binFor` 无 qwen 分支（兜底返回 opencode 二进制）→ 必败进巡检 15s 重派循环。修=可绑面硬门改与 UI 门同源 `bindableSeatIds`（双席判别式）+ `binFor` 补 qwen 分支；attach-face 测试改用可绑席验回执措辞并新增双席席 400 断言（旧断言钉的正是旧洞）。
+- **撤回话轮仍被应答核查（复核后不修，D38.3 在案）**：审计代理报「撤回原文仍会被 15s 哨位当 pending 应答=撤回语义被架空」——复核发现 D38.3 快照测试显式钉住「撤回不改未答判定（撤回的是文本不是事实，机械层仍待答=诚实语义）」，是有意定案非 bug；已在 bridge.ts 注释就地立牌防后人再「修」。
+- **stripEmphasis 中段吞噬**（scene.ts/staff.ts 两处同病）：未锚定正则把 `cmd-abc_123` 吃成 `cmd-abc123`、行中加粗咬掉半对（图景卡片编号变形→对账假拒收）。修=行首/行尾锚定；staff 头行另保「紧贴【】的中段闭包裹」剥离（D28 容忍测试的承重语义不破）。
+- **live-codex-shim 兜底失效**：`?? 'glm-5.2'` 被 `loadEnvKey` 的空串短路——env 文件缺 Z_AI_MODEL 时模型串为空直传起服。修=`||` 链+缺省模型翻新 glm-5.3（5.2 已撤型）。
+- **征召竞态与废事件**：①conscript 闸门检查与 `registry.register` 之间隔整个 spawn await——巡检多任务 `void conscript` 并发过闸，maxExecutors 形同虚设、同任务可双 spawn（修=同步在途预留 `conscripting` 集合，finally 摘除）；②`task_conscripted` 先落账后 spawn——spawn 抛错时账本每 15s 无限累积废事件（修=spawn 成功后再上账）。
+- **账本双写不原子**：war_fail（记败+重派）、巡检失联回收（记败+重派/终局）、大副引信（session_opened+received）三对动作分笔落账——崩断留悬挂中间态（in_progress 且已记败未重派等）。修=三对改走 `appendEvents`/`appendDirectiveEventBatch` 一次写（appendEvents 为本轮新出的 campaign 批量面）。
+- **toml 注释截断误伤**：基本串内 `\"` 转义不识别——`key = "a\"# b"` 的 `#` 被当注释、值静默错。修=扫描器转义直通；配回归测试。
+- **connect 失败路径丢 panelLines**：`--panel` 写盘成功但签席失败时，CLI 输出不见「面板形态已写入」提示（bridge:false 已生效用户不知情）。修=两处失败返回带 `lines: panelLines`。
+- **cli 位置参数吞旗**：`stardeck connect --panel`（无 host）的 `--panel` 被当 host 吞掉，panel 形态静默失效。修=位置参数 `--` 前缀防御。
+- **config port 无 NaN 防护**：坏值（`"3970x"`）NaN 直进 `server.listen` 抛原生 RangeError。修=数值归一，非正有限回落 3970。
+- **任务号 4hex 升 8hex**：`newCampaignId` 与 directives 同款防碰撞对齐（campaignId 即账本文件名，war_publish_chain 同秒批量生成——4hex 同秒碰撞=两任务共写一个 JSONL、fold 互相污染）。
+- **backfill zcode 判型与捕获器分叉**：反查正则更严（不容忍空白/钉死纯小写 uuid 形）——引擎升级后行钩捕获照常而 backfill 静默漏补。修=复用 executor 的 `zcodeSessionIdFromLine` 单源。
+- **MCP 桥 serverInfo 版本钉死 0.1.0**：如实上报包版本（`../package.json` 读取，读不到 0.0.0 兜底）。
+- **前端外链 referrer 未剥**：D39 外部进件链接 `rel="noopener noreferer"` 拼写错误（正确 `noreferrer`）×2——浏览器按未知 token 忽略。
+- **desktop/package-lock 版本元数据腐化**：lock 根版本停 0.7.0（D30 后三次版本同步都没重刷）——`--package-lock-only` 刷新对齐 0.9.2-1。
+
+### Changed
+
+- **读侧零 mkdir**：`readEvents`/`listCampaignIds` 不再每次付 recursive mkdirSync（fold-cache 命中也躲不掉的无谓 IO）；缺目录=零任务常态，`listCampaignIds` ENOENT 返回 []。
+- **绑定门管理块与 API 同闸**：代理舰长【绑席】块此前自行预检 bindableSeatIds，现与 POST /fleet 共用 applyFleetBinding 硬门（单点判别）。
+- **loop `read_ledger` 与座席面同参**：补 `limit`（1-200 缺省 30）——同一件工具两处手感不一致收口。
+- **代理舰长在途祝福改引用计数**：`proxyGateBless` Set→Map——同席并发收割（HTTP+MCP 同 token 连发）时 Set 的先完成者会拆掉仍在途者的祝福（并发下身份门自伤）。
+- **收割双读减一**：代理舰长续跑路径的终答全文由调用方传入 `harvestProxyReply`（此前判空取一次、收割再全量读一次会话存档）。
+- **死代码退役**：`resolveStateDir`（DSH_HOME 宿主面遗物，零生产引用）、`WarStore.reload`（零引用）、`QUALITY_TIERS.colorVar`（指向已删除 `--dsw-*` 变量的死数据，D38 后芯片色走 styles 令牌族）、views 死导入 `garrisonOf`。
+- **谓词单源**：rules.activeUnits 复用 events.isActiveUnit（两份逐字同判的「在役组员」谓词）。
+- **一条提示词补【定时令停】**：agent-prompt 管理块列举缺第四块（解析器四块齐备，提示词只教了三块——外接 agent「停定时令」表达无块可落）。
+- **build 产物口径**：`dist/public/index.html` 冗余拷贝退役（静态服务四种布局落点都是包根 public/，dist/public 从未被任何服务路径读过）——build.mjs 回归「三产物」；`@ai-sdk/openai-compatible` 按正典改精确钉版 `1.0.58`（去 caret，防 lock 重生成漂移）。
+- **文档对齐实况**：AGENTS/VERIFICATION 测试规模刷新（90 文件 637 测）、AGENTS 版本声称 0.9.0→0.9.2-1、eval 裁判模型三处文档 glm-5.2→glm-5.3（实配早已 5.3——照旧文档操作会把裁判接回已撤型模型）、live 断言数改「以 LIVE VERDICT 为准」口径（死数必再腐化）、HANDOFF 2026-09-23 快照加时效横幅。
+
 ## [0.9.2-1] - 2026-11-18
 
 ### Changed（舰长查证：dsh 已开源）

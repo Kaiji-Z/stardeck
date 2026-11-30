@@ -6,16 +6,8 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { WarGlobalState } from './types.ts'
-
-/** Resolve the plugin state directory (the JSON file's dirname). */
-export function resolveStateDir(configuredStateFile: string): string {
-  if (configuredStateFile !== '') return dirname(configuredStateFile)
-  const dshHome = process.env.DSH_HOME ?? join(homedir(), '.dsh')
-  return join(dshHome, 'warroom-plugin')
-}
 
 export function stateFilePath(stateDir: string): string {
   return join(stateDir, 'state.json')
@@ -61,17 +53,15 @@ export function createWarStore(stateDir: string): WarStore {
     save: () => {
       saveWarState(stateDir, state)
     },
-    /** Test/refresh hook: reload from disk (not used in the happy path). */
-    reload: () => {
-      state = loadWarState(stateDir)
-    },
-  } as WarStore
+  }
 }
 
-/** New campaign ids: time-ordered, filesystem-safe. */
+/** New campaign ids: time-ordered, filesystem-safe. 8hex 随机尾（2026-12 审计轮
+ * 对齐 directives 同款防碰撞修复）：campaignId 即账本文件名，war_publish_chain
+ * 同秒批量生成 N 个 id，4hex 的同秒碰撞=两任务共写一个 JSONL、fold 互相污染。 */
 export function newCampaignId(now: Date = new Date()): string {
   const pad = (n: number, w = 2): string => String(n).padStart(w, '0')
   const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
-  const rand = crypto.randomUUID().slice(0, 4)
+  const rand = crypto.randomUUID().slice(0, 8)
   return `${stamp}-${rand}`
 }

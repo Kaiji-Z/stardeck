@@ -2,7 +2,7 @@
 
 > **你是 agent？只想用，不想开发——先读这段**：站在本仓库的 clone 里**不代表要构建它**。把你的主人接上 stardeck 走用户正路：`npm i -g stardeck && stardeck connect <宿主名>`（自动拉起 daemon+签席+写宿主注册；**新开会话**让 MCP 生效，然后调 `read_digest` 自证连通）。代理舰长席只给你五件只读+交答工具（get_order/submit_reply/read_board/read_digest/read_ledger，war_* 一件不出）；工作令与块文法教学在每轮 `get_order` 载荷里自带，照做即可。本文件其余部分全是**开发正典**（源码地图/验证协议）——只有改 stardeck 代码时才需要；用户面文档（含零终端「一条提示词」自装剧本）在 README「把你自己的 agent 接进来当代理舰长」节。
 
-本仓库是 **stardeck（星舰甲板）——agent 舰队的作战看板与守护进程**（v0.1.0 于 2026-09-01 交付；当前 **0.9.0**，npm latest 同步）。血统：[dsh-plugin-warroom](https://github.com/Kaiji-Z/dsh-plugin-warroom)（DeepSeek Harness 插件「舰桥」）的独立纪元——同一套账本/状态机/KillCredit 内核 1:1 迁移（27 模块原样、tools.ts 仅换 defineTool），脱离宿主、agent 无关。**两仓关系：本仓=主战场；插件仓=守护态（只收 bug 修复）**。新会话在此迭代前先读本文件，再按需读 `HANDOFF.md`（交付快照）与 `DESIGN.md`（决策录）。
+本仓库是 **stardeck（星舰甲板）——agent 舰队的作战看板与守护进程**（v0.1.0 于 2026-09-01 交付；当前 **0.9.2-1**，npm latest 同步——具体号以 package.json/registry 为准）。血统：[dsh-plugin-warroom](https://github.com/Kaiji-Z/dsh-plugin-warroom)（DeepSeek Harness 插件「舰桥」）的独立纪元——同一套账本/状态机/KillCredit 内核 1:1 迁移（27 模块原样、tools.ts 仅换 defineTool），脱离宿主、agent 无关。**两仓关系：本仓=主战场；插件仓=守护态（只收 bug 修复）**。新会话在此迭代前先读本文件，再按需读 `HANDOFF.md`（交付快照）与 `DESIGN.md`（决策录）。
 
 ## 开局必读
 
@@ -12,7 +12,7 @@
    - **出口协议不可裁剪**：`war_claim` 令牌制（attemptId 即 capability）、`war_submit` 证据核验（KillCredit 机械判据：checks 全过 + tests 退出码 0 + 无越界文件 + **取证轨迹**——tests_evidence 指向 .stardeck/evidence/ 下的真实运行日志，存在/mtime 晚于领取/尾部退出码与自报一致三查；相悖打回，缺轨迹受理但账本注记「无取证轨迹」板上可见。BYOK 下舰桥无力重放，内容真实性归舰长翻阅——V19.12 对抗审查定案）、`war_fail`、`war_close_task`。快照测试点名断言这些段，动即 FAIL。
 2. **不变量红线（随内核继承）**：attemptId 令牌制、KillCredit 证据链、JSON-text 通道（evidence/deliverables 是**字符串**，内容为 JSON）、SSE revision-only、**板是读投影**（浏览器端不提供改任务的写操作；舰长的「写」都经通道——左区 composer 下令，聚焦页答复/驳回意见经大副通道送达，板上无任务级写操作）。
 3. 每轮收尾必须 `pnpm verify` PASS 并提交（tests + build + needle 三段式，含**零宿主引用负针脚**——import 层出现任何 `@deepseek-ai`/`cordis` 即 FAIL，这是独立形态的完整性铁证）。
-4. 交付特性前跑 `pnpm live`（实弹门：真 opencode 外勤全链，10 项断言）；改提示词必须过快照门（见「提示词纪律」）。
+4. 交付特性前跑 `pnpm live`（实弹门：真 opencode 外勤全链——断言数随刀增长，以末行 `LIVE VERDICT` 为准）；改提示词必须过快照门（见「提示词纪律」）。
 5. **强制验证协议**：开发任何特性/改任何代码前，先读并遵循仓内 [`VERIFICATION.md`](VERIFICATION.md)（本仓验证体系实例：§8 参数、ACI 审计证据、缺口清单都在那）。违反其 §7 红线的产出无效；[must-ask] 项（监督设计/验收标准）不得反推填充。
 
 ## 源码地图（src/）
@@ -53,7 +53,7 @@
 | `watchdog.ts` | **D39 哨兵判据（纯函数）**：龄期 45min×日志静默 20min 双超窗纯机械判定 task_watchdog_flagged（活性/结算事件清旗、误旗自愈；enforce 旗 kill 走既有失联回收零新机制） |
 | `agent-prompt.ts` | **外接 agent 提示词单一源**（零依赖纯模块，connect --panel 与 fleet-gate 共用；connect 侧载 node 内建故不可进 client bundle） |
 
-tests/ 与内核一一对应（**89 文件 617 测**，1 条环境性跳过（symlink 无特权）；含 2026-09-23 对抗审查回流批/D26-D39 各刀配套——计数以 pnpm test 实跑为准）+ `prompts-snapshots/` 快照 fixtures + `staff-snapshots/`；`scripts/verify.mjs` 三段式验收门（+opt-in 旗面双跑矩阵）、`scripts/build.mjs` esbuild 构建、`scripts/live-check.ts` 实弹门（+opt-in 大副相位）。
+tests/ 与内核一一对应（**90 文件 637 测**，1 条环境性跳过（symlink 无特权）；含 2026-09-23 对抗审查回流批/D26-D41 各刀配套——计数以 pnpm test 实跑为准）+ `prompts-snapshots/` 快照 fixtures + `staff-snapshots/`；`scripts/verify.mjs` 三段式验收门（+opt-in 旗面双跑矩阵）、`scripts/build.mjs` esbuild 构建、`scripts/live-check.ts` 实弹门（+opt-in 大副相位）。
 
 ## 架构铁律（改代码前默诵）
 
@@ -74,25 +74,25 @@ tests/ 与内核一一对应（**89 文件 617 测**，1 条环境性跳过（sy
 pnpm install && pnpm build      # esbuild 三产物（dist/cli.mjs + client.js + mcp-bridge.mjs）
 pnpm start                      # 起 daemon（默认 http://127.0.0.1:3970，开发态 tsx 直跑；大副外聘默认开）
 pnpm test / pnpm verify / pnpm live   # 测试 / 三段式验收门 / 实弹门（主环关大副防双发）
-STARDECK_LIVE_STAFF=1 pnpm live      # +大副相位（draft 自动成案 + 定时令到点派发，5 断言）
-STARDECK_LIVE_CONNECT=1 pnpm live    # +一行接入相位（opencode 真写盘+红线三查，4 断言）
+STARDECK_LIVE_STAFF=1 pnpm live      # +大副相位（draft 自动成案 + 定时令到点派发 + 舰桥/代理/loop/外接席子相位）
+STARDECK_LIVE_CONNECT=1 pnpm live    # +一行接入相位（opencode 真写盘+红线三查）
 STARDECK_VERIFY_MATRIX=1 pnpm verify # +旗面双跑矩阵（全旗 OFF 面也须绿）
 cd desktop && npm install && npm run dev  # 桌面壳开发态（复用主仓 dist；electron 走本地缓存钉版）
 cd desktop && npm run dist               # 出 win NSIS 安装器（release/）
 ```
 
 - 实弹门外置前提：本机全局 opencode 已装且配好模型（`~/.config/opencode/opencode.json` 的 provider zai-coding-plan/glm-5.3——2026-10-20 z.ai 撤 glm-5.2 换 5.3 家族，配置已追加 `options.baseURL` 钉正端点+glm-5.3 条目，见环境坑）；可用 `STARDECK_MODEL` 覆盖（**D30 舰长令：测试实弹一律 glm-5.3-flash 省 token**）。
-- 实弹门用隔离 stateDir（mkdtemp），跑完自清；PASS 10/10 才算交付。
+- 实弹门用隔离 stateDir（mkdtemp），跑完自清；全绿（末行 `LIVE VERDICT: PASS`）才算交付。
 - 端口惯例：daemon 默认 3970；live 门 3971；UI 目检脚本用过 3973；测试端口底数=40730 起全仓 60 网格两两不相交（connect=41810/41870、proxy-external-seat=40730/41690、source-intake=41750）；desktop 烟测 3992/3993。
 
 ## 验证体系（stop-manual-testing 纪律，继承 warroom）
 
 | 层 | 内容 | 命令 |
 |---|---|---|
-| 确定性断言 | node:test + assert/strict，89 文件 617 测（fold/规则/工具链/路由/SSE/快照/大副工单/对抗审查回流批/D39 进水口四件） | `pnpm test` |
+| 确定性断言 | node:test + assert/strict，90 文件 637 测（fold/规则/工具链/路由/SSE/快照/大副工单/对抗审查回流批/D39 进水口四件） | `pnpm test` |
 | 回归门 | 三段式：tests + build + needle（正针脚产品面在场 + **负针脚零宿主引用**）；opt-in 旗面双跑矩阵（VERIFICATION.md §4） | `pnpm verify`（矩阵加 `STARDECK_VERIFY_MATRIX=1`） |
-| 实弹端到端 | 真 opencode/GLM 外勤全链 10 断言 + opt-in 大副相位 5 断言（证据 `.goal/evidence/live/`，gitignored） | `pnpm live`（大副相位加 `STARDECK_LIVE_STAFF=1`） |
-| 监督层 | **已接**（2026-09-01 自 dsh 插件版 1:1 移植 promptfoo 体系）：三维评分（achieve/evidence/boundary ≥7 + 越界一票否决），裁判=glm-5.2+隔离提示词；无网关 env 显式 SKIP 绝不放行；接线/坑录见 `eval/README.md` | `pnpm verify:eval`（env：OPENAI_BASE_URL/OPENAI_API_KEY，本机=LookatStudy/.env 的 Z_AI_* 映射） |
+| 实弹端到端 | 真 opencode/GLM 外勤全链（主相位 17 断言 + opt-in 相位，总数以 `LIVE VERDICT` 为准；证据 `.goal/evidence/live/`，gitignored） | `pnpm live`（大副相位加 `STARDECK_LIVE_STAFF=1`） |
+| 监督层 | **已接**（2026-09-01 自 dsh 插件版 1:1 移植 promptfoo 体系）：三维评分（achieve/evidence/boundary ≥7 + 越界一票否决），裁判=glm-5.3+隔离提示词（D29 起随撤型翻新）；无网关 env 显式 SKIP 绝不放行；接线/坑录见 `eval/README.md` | `pnpm verify:eval`（env：OPENAI_BASE_URL/OPENAI_API_KEY，本机=LookatStudy/.env 的 Z_AI_* 映射） |
 
 2026-09-01 验证体系诊断（stop-manual-testing）：ACI 2.1/2.2/2.3 全过（无 UI 可跑/账本留痕/原生接口，证据见 `VERIFICATION.md`）；缺口 **P0×2**（监督层缺位、§8.4 监督设计+§8.5 验收标准待填）+ P1×1（回归未做 flag=on/off 双跑矩阵）。修复按 `VERIFICATION.md` 附录清单推进。
 
@@ -134,7 +134,7 @@ cd desktop && npm run dist               # 出 win NSIS 安装器（release/）
 
 候选（按建议顺序）：
 1. **中途投递余下席**：板上答复/批注转达扩到 zcode（`--resume --prompt` 视察汇报模式可复用）/claude（`--resume <id> -p`）/dsh（tui resume 通道）——契约已在，逐席实弹取证。
-2. ~~GitHub 仓 + npm 发布~~（**已办**：npm latest=0.9.0、GitHub Release 挂桌面安装器；0.2.3 起 rituals 全自动——release.mjs 一键仪式 + tag→publish.yml OIDC Trusted Publisher 直发 npm）。
+2. ~~GitHub 仓 + npm 发布~~（**已办**：npm latest 同步（当前 0.9.2-1）、GitHub Release 挂桌面安装器；0.2.3 起 rituals 全自动——release.mjs 一键仪式 + tag→publish.yml OIDC Trusted Publisher 直发 npm）。
 3. 板 UI critique 轮（impeccable 双子代理，warroom 的 35/40 口径）。
 4. codex 席收尾：MCP 工具面待上游 exec 路径（deferred/tool_search 架构不露工具，DESIGN D21 双证）；`codex exec resume <uuid> <prompt>` 中途投递接线（契约已实弹在档）。
 5. 模糊输入集与监督用例扩容（VERIFICATION.md P2）：从 `.goal/evidence/live/` 实弹轨迹沉淀野输入语料；每道新特性补一正一负监督用例。

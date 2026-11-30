@@ -153,6 +153,21 @@ test('credEnv 贯穿契约：八适配器 spawn 字面量必须透传共享凭�
   assert.ok(src.includes('credEnv?: Record<string, string>'), 'ExecutorSpawnArgs.credEnv 字段在档')
 })
 
+test('credEnv 贯穿契约（daemon 侧续跑投递）：每处 deliverVia* 调用必须带 env: childEnv(credEnv, …)（2026-12-01 审计轮——pushToStaff 判定回推漏带，key 只在 config 时 pi RPC 子进程零凭证起跑必败）', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const src = readFileSync(fileURLToPath(new URL('../src/daemon.ts', import.meta.url)), 'utf8')
+  const re = /deliverVia(?:Rpc|Opencode)\(\{/g
+  let m: RegExpExecArray | null
+  let n = 0
+  while ((m = re.exec(src)) !== null) {
+    n++
+    const window = src.slice(m.index, m.index + 600)
+    assert.ok(window.includes('env: childEnv(credEnv'), `第 ${n} 处 deliverVia* 调用必须透传共享凭证 env（共享凭证→续跑子进程 env 的单一通路不许再断）`)
+  }
+  assert.ok(n >= 6, `daemon 侧续跑投递调用点应在档（实见 ${n}：relayTo/答复×2/判定回推/计划回推×2/板上答复×2/进件投递×2）`)
+})
+
 test('V19 腿1 战报纪律：三 face 简报都教「report=给舰长的最终答复」（结论先行/产物相对路径/不复述过程）', () => {
   const face = { taskId: 't1', title: 'x', acceptance: 'y', workspacePath: '/w', http: 'http://h', agentId: 'oc-z', model: '', modelProvider: '', executorBin: '', stateDir: '/s' }
   for (const f of ['mcp', 'pi-extension', 'http'] as const) {
