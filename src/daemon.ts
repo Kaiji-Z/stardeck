@@ -26,13 +26,13 @@ import { spawn } from 'node:child_process'
 import { staffWorklist, staffOrderFor, spawnStaffAgent, staffExecutorFor, harvestStaffDirectiveEvents, finalStaffReply, renderBriefForSign, CLARIFY_ROUNDS_CAP, proxyOrderFor, proxyCommandBlocksOf, proxyVerdictBlocksOf, proxySceneBlocksOf, proxyManagementBlocksOf, type StaffWorkItem } from './staff.ts'
 import { appendBridgeEvent, bridgeUnanswered, bridgeHistoryWindow, loadBridgeMessages, syncBridgeNotices, estimateTokens, type BridgeArtifact, type BridgeMessageMeta } from './bridge.ts'
 import { boardProjection, bridgeDigest, directiveProjection, ledgerSlice, dueBounties } from './dashboard.ts'
-import { probeFleet, fleetSeatIds, bindableSeatIds, bindNoteFor } from './fleet.ts'
+import { probeFleet, probeFleetCached, fleetSeatIds, bindableSeatIds, bindNoteFor } from './fleet.ts'
 import { ensureDirs, loadConfig, persistFleetBinding, readSourcesConfig, writeSourcesConfig, type StardeckConfig } from './config.ts'
 import { fanoutTriggerToDirective, healOrphanAdmissions, ingestSourceTrigger, loadSourceFold, appendSourceEvents, subscriptionIndex, composeWritebackBody, writebackKeyCancelled, writebackKeyClosed, writebackKeyFailed, writebackPending, type SourceTrigger } from './sources.ts'
 import { issueNumberFromThreadKey, pollGithub, postGithubComment } from './source-github.ts'
 import { watchdogVerdict, type WatchdogSessionFace } from './watchdog.ts'
 import { backfillAttachMap } from './backfill.ts'
-import { issueProxySeat, seatByToken, loadProxySeats } from './proxy-seats.ts'
+import { issueProxySeat, revokeProxySeat, seatByToken, loadProxySeats } from './proxy-seats.ts'
 import { runProxyLoop, proxyLoopEnvOf, mergeLoopEnv, thinkingDialectSupported } from './proxy-loop.ts'
 import { presetByBaseUrl } from './client/provider-presets.ts'
 import { readLoopConfig, writeLoopConfig, type LoopConfig } from './config.ts'
@@ -1167,6 +1167,10 @@ export function startDaemon(configOverride: Partial<StardeckConfig> = {}): Daemo
         const sourceId = `github:${gh.repo}`
         const fold = loadSourceFold(stateDir)
         const cursor = fold.cursors.get(sourceId)
+        // 双流游标（2026-12 分流）：评论流独立游标键 `<sourceId>::comments`——
+        // issues 推进不再压过未读评论窗。老部署无此键=回落 issues 游标（迁移面）。
+        const commentCursorKey = `${sourceId}::comments`
+        const commentCursor = fold.cursors.get(commentCursorKey)
         if (cursor === undefined) {
           // 首跑基线：以当下为界，不倒灌整个仓的历史（README 明示——superagent
           // 「restart must not replay」同款纪律，第一次连接只收新事件）。
@@ -1175,7 +1179,7 @@ export function startDaemon(configOverride: Partial<StardeckConfig> = {}): Daemo
           console.log(`[stardeck] GitHub 源首跑基线就位（${sourceId}）——自此刻起收新事件`)
         } else {
           const subs = subscriptionIndex(loadDirectives(stateDir))
-          const out = await pollGithub({ apiBase: gh.apiBase, repo: gh.repo, token: gh.token, watermark: cursor, subscribedThreadKeys: [...subs.keys()], timeoutMs: 15_000 })
+          const out = await pollGithub({ apiBase: gh.apiBase, repo: gh.repo, token: gh.token, watermark: cursor, commentWatermark: commentCursor, subscribedThreadKeys: [...subs.keys()], timeoutMs: 15_000 })
           sourceHealth = { lastPollAt: new Date().toISOString(), lastError: out.error ?? '' }
           if (out.error !== undefined) console.warn(`[stardeck] GitHub 源轮询告警（下轮重试）：${out.error}`)
           let admitted = 0
@@ -1192,8 +1196,13 @@ export function startDaemon(configOverride: Partial<StardeckConfig> = {}): Daemo
               if (!r.duplicate && r.verdict.disposition === 'admitted') admitted += 1
             }
           }
+          const now = new Date().toISOString()
           if (out.watermark !== '' && out.watermark !== cursor) {
-            appendSourceEvents(stateDir, [{ type: 'source_cursor_advanced', ts: new Date().toISOString(), sourceId, watermark: out.watermark }])
+            appendSourceEvents(stateDir, [{ type: 'source_cursor_advanced', ts: now, sourceId, watermark: out.watermark }])
+          }
+          // 评论流游标独立落盘（老部署首轮=从 issues 游标起推进，不倒灌历史）。
+          if (out.commentWatermark !== '' && out.commentWatermark !== (commentCursor ?? cursor)) {
+            appendSourceEvents(stateDir, [{ type: 'source_cursor_advanced', ts: now, sourceId: commentCursorKey, watermark: out.commentWatermark }])
           }
           if (admitted + fanned > 0) console.log(`[stardeck] GitHub 源进件：建卡 ${admitted} · 扇出 ${fanned}`)
         }
@@ -1368,8 +1377,13 @@ export function startDaemon(configOverride: Partial<StardeckConfig> = {}): Daemo
         if (key === 'GET /warroom/api/fleet') {
           // D30 开箱面：proxyLoop 随门面下发——全席缺席时门给「内置 loop」诚实指引。
           // 2026-11-17：fleetInject/loopKeySource 同发——门脚「已配共享凭证」提示行。
+          // 2026-12 性能刀：默认走 TTL 缓存（十二席 --version 串行 spawnSync 会
+          // 冻结 daemon 数秒）；?refresh=1=「重新探测」钮绕缓存真探。
           const effLoop = effectiveLoopEnv()
-          return sendJson(res, 200, { ok: true, active: { executor: activeExecutor, model: activeModel }, seats: probeFleet(config.executorBin), proxyLoop: effLoop.enabled, loopModel: effLoop.model, loopKeySource: effLoop.apiKey === '' ? 'none' : (loopCfg.apiKey !== '' ? 'config' : 'env'), fleetInject: loopCfg.fleetInject })
+          const seats = url.searchParams.get('refresh') === '1'
+            ? probeFleet(config.executorBin)
+            : probeFleetCached(config.executorBin)
+          return sendJson(res, 200, { ok: true, active: { executor: activeExecutor, model: activeModel }, seats, proxyLoop: effLoop.enabled, loopModel: effLoop.model, loopKeySource: effLoop.apiKey === '' ? 'none' : (loopCfg.apiKey !== '' ? 'config' : 'env'), fleetInject: loopCfg.fleetInject })
         }
         if (key === 'POST /warroom/api/fleet') {
           const body = JSON.parse(await readBody(req)) as { executor?: unknown; model?: unknown }
@@ -1394,6 +1408,16 @@ export function startDaemon(configOverride: Partial<StardeckConfig> = {}): Daemo
           proxySeatIds.add(seatId)
           console.log(`[stardeck] 外接代理舰长席签发 ${seatId}`)
           return sendJson(res, 200, { ok: true, seatId, token, note: 'token 只此一次出现（落盘只存哈希）。用法：GET /warroom/api/proxy/order?token= 拉座席载荷（order 正文含块文法教学）；POST /warroom/api/proxy/reply {token,text} 交终答。' })
+        }
+        // 撤销一座（2026-12 审计轮补：capability 的收面——token 泄露/换席卫生）。
+        // 路由带 seatId 即可（无需 token——本机回环信任面，与签发同权）。
+        if (key === 'POST /warroom/api/proxy/seats/revoke') {
+          const body = JSON.parse(await readBody(req)) as { seatId?: unknown }
+          if (typeof body.seatId !== 'string' || body.seatId === '') return sendJson(res, 400, { ok: false, error: 'seatId 必填。' })
+          const removed = revokeProxySeat(stateDir, body.seatId)
+          if (removed) proxySeatIds.delete(body.seatId)
+          console.log(`[stardeck] 外接代理舰长席撤销 ${body.seatId}（在册=${removed}）`)
+          return sendJson(res, 200, { ok: true, seatId: body.seatId, revoked: removed, note: removed ? '已撤销——该座下一请求即 403。' : '座席本就不在册（幂等面）。' })
         }
         if (key === 'GET /warroom/api/proxy/order') {
           const seat = seatByToken(stateDir, url.searchParams.get('token') ?? '')

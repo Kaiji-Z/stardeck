@@ -16,7 +16,6 @@ import { featureEnabled, type FeatureFlags } from './flags.ts'
 import type { Directive } from './directives.ts'
 import { bountyDraftingSkillContent } from './skill.ts'
 import { commanderPersonaText, conscriptBriefing } from './persona.ts'
-import type { TaskStatus } from './types.ts'
 
 export { staffPersonaText, proxyCaptainPersonaText, commanderPersonaText, conscriptBriefing, troopReportDiscipline, troopBriefing, mailboxDiscipline, schedulerDiscipline, warKickoffPrompt, wakeCommanderPrompt, commanderReportHint, planApprovedNotice, planRejectedNotice } from './persona.ts'
 export { bountyDraftingSkillContent, bountyDraftingSkill, BOUNTY_DRAFTING_SKILL_NAME } from './skill.ts'
@@ -67,66 +66,11 @@ ${planDiscipline}${decomposeDiscipline}
 ${craft}`
 }
 
-/** 罗马代际标签（服务端侧小实现——客户端视图层的 GEN_ROMAN 不跨端复用）。 */
-function romanGen(n: number): string {
-  const numerals = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ', 'Ⅹ', 'Ⅺ', 'Ⅻ']
-  return numerals[n] ?? `第${n}代`
-}
-
-function brief(text: string, w: number): string {
-  return text.length > w ? `${text.slice(0, w)}…` : text
-}
-
-/** V10 战线档案条目（纯）：一代旧令的一行近况，深挖兜底写「近况不详」。 */
-export interface ChainStepFace {
-  readonly generation: number
-  readonly text: string
-  readonly outcome?: string
-}
-
-export function chainDigest(steps: ReadonlyArray<ChainStepFace>): string {
-  return steps
-    .map(s => `- ${romanGen(s.generation)} 代「${brief(s.text, 18)}」→ ${s.outcome ?? '近况不详（任务账本缺失）'}`)
-    .join('\n')
-}
-
-/** V15 战线档案注入段（纯包装）：relay 侧 chainNoteFor 的模板正文。 */
-export function chainArchiveSection(gen: number, note: string): string {
-  return `\n\n【战线档案 · ${romanGen(gen)} 代续战令】此前各代近况（勿重蹈覆辙）：\n${note}\n工作区纪律：本令任务默认发布到父代任务的工作区（战线跟着星球走）；仅当命令明确要求换地点才换。`
-}
-
 /**
- * B1-件⑤ 死会话 rescue 续行提示：patrol 对搁浅的 in_progress 任务 resume 成功后
- * 入队——恢复的外勤小队必有一事可做（持久队列若有存量则先消费存量，本提示随后）。
+ * V10 pivot 转达与战线档案段的宿主态模板已随 relay/wake/quota 宿主遗物退役
+ * （2026-12 审计轮——独立形态下零可达）；战线近况折词单一源=chain-note.ts 的
+ * outcomeOf（此前 prompts.chainOutcomeOf 双份已漂移，一并清掉）。
  */
-export function rescueNudgeFor(taskId: string): string {
-  return `【续行】你的执行会话曾被冻结、现已恢复。核对任务书与验收标准（war_board 可查任务 ${taskId} 全文）继续执行；上下文若有缺口，读工作区现状接着做，不重做已完成的部分。确实无法继续就 war_fail 附一句人话原因。`
-}
-
-/** 从挂链任务折出一行近况（纯；结构性切片，deepen/retry 的征召注入用）。 */
-export function chainOutcomeOf(task?: { status: TaskStatus; lastError?: string; closedVerdict?: string }): string {
-  if (task === undefined) return '未成形（尚未发布成任务）'
-  if (task.status === 'closed') return `已收官：${task.closedVerdict ?? '验收通过'}`
-  if (task.status === 'failed') return `挫败${task.lastError !== undefined && task.lastError !== '' ? `——败因：${task.lastError}` : ''}`
-  switch (task.status) {
-    case 'reported': return '已交稿，待舰长验收'
-    case 'in_progress': return '执行进行中'
-    case 'published': return '已发布，待外勤小队领令'
-    default: return '草稿中'
-  }
-}
-
-/** V10 pivot 转达文本（纯）：不进大副对话——指令直插执行会话队列。
- * V15：可选父代速览（chain-note pivotChainSlice）——插播也带上代近况与产物。 */
-export function pivotPromptFor(parentText: string, directiveId: string, text: string, chainSlice = ''): string {
-  return `【续战令·转向】${directiveId}（续自「${brief(parentText, 16)}」）
-${chainSlice === '' ? '' : `\n${chainSlice}\n`}
-外勤小队：舰长在执行进行中插播指令——
-
-${text}
-
-按队列在本回合结束后送达；与本任务既定路线冲突时，以本条为准修订方向。确实无法转向就照常收束，由大副另案处理。`
-}
 
 /**
  * B1-件① 外勤征召令全文（纯组装，自 index.ts 征召器迁入）：外勤小队条令 +

@@ -125,3 +125,27 @@ test('件③/对抗审查 A7（插件仓回流）: 返回数组已冻结——�
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('foldMemo（2026-12 性能刀）: 账本静止期 fold 结果跨调用复用；append 即换新 fold；memo 数组冻结', () => {
+  __resetFoldCacheForTests()
+  const dir = tmpDir()
+  try {
+    appendDirectiveEvent(dir, { type: 'directive_created', ts: 't0', directiveId: 'cmd-fm1', text: '第一版' })
+    const a = loadDirectives(dir)
+    const b = loadDirectives(dir)
+    assert.equal(b, a, '静止期重复装载返回同一 fold 结果引用（O(1) 查表）')
+    assert.throws(() => (b as unknown as unknown[]).push({}), TypeError, 'memo 结果浅冻结——原地变异抛 TypeError')
+    // append → 事件数组换新 → fold 重算看到新状态。
+    appendDirectiveEvent(dir, { type: 'directive_received', ts: 't1', directiveId: 'cmd-fm1', staffSessionId: 'sec-1' })
+    const c = loadDirectives(dir)
+    assert.notEqual(c, a, '账本变更后 fold 重算（新引用）')
+    assert.equal(c[0]?.status, 'received', '新 fold 看到追加事件')
+    assert.equal(loadDirectives(dir), c, '再次静止期复用新结果')
+    // threads 路同语义。
+    appendThreadEvent(dir, { type: 'thread_attached', ts: 't0', sessionId: 's-fm', note: 'n' })
+    const t1 = loadAttachedThreads(dir)
+    assert.equal(loadAttachedThreads(dir), t1, 'threads 路同享 memo')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

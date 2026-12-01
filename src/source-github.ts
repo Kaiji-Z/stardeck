@@ -10,7 +10,10 @@
  * - **限页防洪水**：每轮至多 2 页 issues（50/页）+ 2 页评论（100/页），升序
  *   消化——游标只推进到本轮实际读到的最旧一端之后，积压下轮接着啃，不在一
  *   轮里爆管也不丢事件（desc+封顶会让第 3 页以后的旧事件 updated_at 恒小于
- *   游标而被 since 永久排除——洪峰静默丢失）。
+ *   游标而被 since 永久排除——洪峰静默丢失）；
+ * - **双流游标分流**（2026-12）：issues 流与评论流各推各的游标——共享单游标
+ *   时 open issue 的更新会把游标推过未读评论窗（closed issue 评论被饿死），
+ *   评论页拉取失败也会带着 issues 已推进的游标落盘。
  * @module stardeck/source-github
  */
 
@@ -41,8 +44,13 @@ export interface GithubPollArgs {
   apiBase: string
   repo: string
   token: string
-  /** 上轮游标（ISO）。缺省=首跑基线（只收当下之后的新事件）。 */
+  /** 上轮 issues/PR 流游标（ISO）。缺省=首跑基线（只收当下之后的新事件）。 */
   watermark?: string
+  /** 上轮评论流游标（ISO）。缺省=回落 watermark（老部署单游标的迁移面）。
+   * 2026-12 分流：issues 与评论各推各的——共享单游标时 issues 先跑会把
+   * 游标推过未读评论窗（open issue 挤压 closed issue 评论=饿死），评论页
+   * 拉取失败也会带着 issues 已推进的游标落盘（窗口内评论永久丢失）。 */
+  commentWatermark?: string
   /** 订阅线程键（D39-C：有活卡的 threadKey 才拉评论——无订阅不拉评论省配额）。 */
   subscribedThreadKeys?: readonly string[]
   fetchImpl?: typeof fetch
@@ -51,8 +59,10 @@ export interface GithubPollArgs {
 
 export interface GithubPollResult {
   triggers: SourceTrigger[]
-  /** 本轮新游标（有事件=max updated_at；无事件=原游标不变）。 */
+  /** 本轮 issues 流新游标（有事件=max updated_at；无事件=原游标不变）。 */
   watermark: string
+  /** 本轮评论流新游标（只被已入账评论推进；拉取失败/无事件=原值不变）。 */
+  commentWatermark: string
   error?: string
 }
 
@@ -90,8 +100,11 @@ export async function pollGithub(args: GithubPollArgs): Promise<GithubPollResult
   const timeoutMs = args.timeoutMs ?? 15_000
   const base = args.apiBase.replace(/\/+$/, '')
   const since = args.watermark
+  const sinceComments = args.commentWatermark ?? args.watermark
   const triggers: SourceTrigger[] = []
   let cursor = args.watermark ?? ''
+  // 评论流游标独立推进（分流）；缺省回落 issues 游标（老单游标部署的迁移面）。
+  let commentCursor = args.commentWatermark ?? args.watermark ?? ''
 
   // ① issues+PR（每轮至多 2 页——增量轮询的常态是 0-1 页）。升序=从 since 起
   // 由旧到新：封顶时游标停在末页末项，未读的新积压 updated_at > 游标，下轮
@@ -122,16 +135,18 @@ export async function pollGithub(args: GithubPollArgs): Promise<GithubPollResult
   }
 
   // ② 订阅线程的评论（D39-C：只拉有活卡线程——无订阅跳过省配额）。
+  // 游标分流：评论页失败只保评论游标不动（窗口内评论下轮重取，不再被 issues
+  // 已推进的 issues 游标关在门外）；issues 游标照常推进（数据已到手）。
   const subscribed = args.subscribedThreadKeys ?? []
   if (subscribed.length > 0) {
-    const q = new URLSearchParams({ sort: 'updated', direction: 'asc', per_page: '100', ...(since !== '' ? { since } : {}) })
+    const q = new URLSearchParams({ sort: 'updated', direction: 'asc', per_page: '100', ...(sinceComments !== undefined && sinceComments !== '' ? { since: sinceComments } : {}) })
     for (let page = 1; page <= 2; page++) {
       const pq = new URLSearchParams(q)
       if (page > 1) pq.set('page', String(page))
       const out = await ghFetch(fetchImpl, `${base}/repos/${args.repo}/issues/comments?${pq.toString()}`, args.token, timeoutMs)
       if (!out.ok) {
         // 评论拉取失败不拖垮整轮——issues 已到手照常入账，错误带回给调用方记健康。
-        return { triggers, watermark: cursor, error: `comments 轮询失败：${out.error}` }
+        return { triggers, watermark: cursor, commentWatermark: args.commentWatermark ?? args.watermark ?? '', error: `comments 轮询失败：${out.error}` }
       }
       const items = Array.isArray(out.json) ? out.json as GhComment[] : []
       if (items.length === 0) break
@@ -150,14 +165,14 @@ export async function pollGithub(args: GithubPollArgs): Promise<GithubPollResult
           ...(c.html_url !== undefined ? { url: c.html_url } : {}),
           ...(c.updated_at !== undefined ? { occurredAt: c.updated_at } : {}),
         })
-        if ((c.updated_at ?? '') > cursor) cursor = c.updated_at ?? ''
+        if ((c.updated_at ?? '') > commentCursor) commentCursor = c.updated_at ?? ''
       }
       if (items.length < 100) break
     }
   }
 
   triggers.sort((a, b) => (a.occurredAt ?? '') < (b.occurredAt ?? '') ? -1 : (a.occurredAt ?? '') > (b.occurredAt ?? '') ? 1 : 0)
-  return { triggers, watermark: cursor }
+  return { triggers, watermark: cursor, commentWatermark: commentCursor }
 }
 
 /** 回帖（D39-D Channel 写侧）：POST issue comment → 201 即成。url=回帖地址。 */

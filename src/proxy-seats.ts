@@ -37,7 +37,13 @@ export function loadProxySeats(stateDir: string): ProxySeatRecord[] {
       return typeof r.seatId === 'string' && r.seatId !== '' && typeof r.tokenHash === 'string' && r.tokenHash !== '' && typeof r.createdAt === 'string'
     })
   } catch {
-    return [] // 坏文件=空表：座席身份失效属安全侧（宁可拒签旧席也不带病装载）
+    // 坏文件=空表：座席身份失效属安全侧（宁可拒签旧席也不带病装载）。
+    // 2026-12 审计轮补自愈：坏文件就地重写为合法空表——不留一份每次读取
+    // 都被静默忽略、看起来还在管事的尸体文件（下次签发落盘才能修的旧窗口）。
+    try {
+      saveProxySeats(stateDir, [])
+    } catch { /* 重写失败不致命——下轮签发再修 */ }
+    return []
   }
 }
 
@@ -63,4 +69,15 @@ export function seatByToken(stateDir: string, token: string): ProxySeatRecord | 
   if (token === '') return null
   const h = hashToken(token)
   return loadProxySeats(stateDir).find(s => s.tokenHash === h) ?? null
+}
+
+/** 撤销一座（2026-12 审计轮补：capability 有发就该有收——token 疑似泄露/
+ * 换席轮换的卫生面）。精确按 seatId 移除；不在册=false（幂等面给调用侧
+ * 区分）；撤销即时生效（校验路径每次 loadProxySeats 现读，无缓存窗口）。 */
+export function revokeProxySeat(stateDir: string, seatId: string): boolean {
+  const seats = loadProxySeats(stateDir)
+  const next = seats.filter(s => s.seatId !== seatId)
+  if (next.length === seats.length) return false
+  saveProxySeats(stateDir, next)
+  return true
 }

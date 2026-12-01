@@ -5,7 +5,6 @@
  * - pi 会话目录编码（镜像 pi-mono getDefaultSessionDirPath，对齐本机实况）+
  *   惰性捕获（最新 .jsonl / minMtime 过滤 / 目录缺席 null）；
  * - win32 终端拉起命令构造（cmd start + /D cwd）；
- * - 召唤件三生成器 golden fixtures（tests/attach-snapshots/，含 codex 版本敏感注记）；
  * - jump 端点 dry-run（真 daemon 起服，映射命中→argv/cwd/executor 断言 + 409 缺映射）。
  * @module stardeck/tests/attach-face
  */
@@ -26,15 +25,11 @@ import {
   zcodeSessionCapture,
   detectZcodeBin,
   injectZcodeMcp,
-  zcodeSummonArtifact,
   readAttachMap,
   writeAttachMapEntry,
   piSessionDirFor,
   piLatestSessionId,
   buildTerminalCommand,
-  opencodeSummonArtifact,
-  piSummonArtifact,
-  codexSummonArtifact,
   claudePrintArgs,
   claudeSessionIdFromLine,
   claudeSessionCapture,
@@ -42,12 +37,9 @@ import {
   detectGeminiBin,
   geminiPrintArgs,
   injectGeminiMcp,
-  claudeSummonArtifact,
-  geminiSummonArtifact,
   qwenPrintArgs,
   detectQwenBin,
   injectQwenMcp,
-  qwenSummonArtifact,
 } from '../src/executor.ts'
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
@@ -185,33 +177,9 @@ test('附着面：zcode 舰队——跳转/会话捕获/工具面注入', () => 
     rmSync(ws, { recursive: true, force: true })
   }
   if (process.platform === 'win32') assert.ok(detectZcodeBin('').endsWith('zcode.cjs'))
-  const zc = zcodeSummonArtifact({ boardUrl: BOARD })
-  assert.equal(zc.relativePath, 'skills/stardeck/SKILL.md')
-  assert.ok(zc.content.includes('--resume <会话号> --prompt <视察汇报>') || zc.content.includes('zcode'))
-  assert.equal(zc.content, readFileSync(join(repoRoot, 'tests', 'attach-snapshots', 'zcode-stardeck.md'), 'utf8'))
 })
 
-test('附着面：召唤件三生成器 golden fixtures（含 codex 版本敏感注记）', () => {
-  const oc = opencodeSummonArtifact({ boardUrl: BOARD })
-  assert.equal(oc.relativePath, '.opencode/command/stardeck.md')
-  assert.ok(oc.content.includes(`curl -s -o /dev/null -w "%{http_code}" ${BOARD}/warroom/api/board`))
-  assert.ok(oc.content.includes('不要伪造成功'))
-  const pi = piSummonArtifact({ boardUrl: BOARD })
-  assert.equal(pi.relativePath, '.pi/extensions/stardeck-summon.ts')
-  assert.ok(pi.content.includes('pi.registerCommand("stardeck"'))
-  assert.ok(pi.content.includes(JUMP_TEMPLATES.pi)) // 召唤件与跳转面同构（舰长口径）
-  const cx = codexSummonArtifact({ boardUrl: BOARD })
-  assert.equal(cx.relativePath, 'prompts/stardeck.md')
-  assert.ok(cx.content.includes(JUMP_TEMPLATES.codex))
-  assert.ok(cx.content.includes('#15939'))
-  assert.ok(cx.content.includes('版本敏感'))
-  // golden 对照（逐字）
-  assert.equal(oc.content, readFileSync(join(repoRoot, 'tests', 'attach-snapshots', 'opencode-stardeck.md'), 'utf8'))
-  assert.equal(pi.content, readFileSync(join(repoRoot, 'tests', 'attach-snapshots', 'pi-stardeck-summon.ts'), 'utf8'))
-  assert.equal(cx.content, readFileSync(join(repoRoot, 'tests', 'attach-snapshots', 'codex-stardeck.md'), 'utf8'))
-})
-
-test('附着面：claude/gemini 两席全件（argv/捕获/注入/跳转/召唤/探测）', () => {
+test('附着面：claude/gemini 两席全件（argv/捕获/注入/跳转/探测）', () => {
   // argv：claude -p --output-format json --dangerously-skip-permissions（无头
   // 免批——默认权限模式拒一切工具，首弹实测）；gemini -p（0.58 无 json 面）。
   assert.deepEqual(claudePrintArgs({ model: '', prompt: 'go' }), ['-p', 'go', '--output-format', 'json', '--dangerously-skip-permissions'])
@@ -241,16 +209,6 @@ test('附着面：claude/gemini 两席全件（argv/捕获/注入/跳转/召唤/
   assert.equal(gcfg.mcpServers.stardeck!.env.STARDECK_AGENT, 'a-1')
   writeFileSync(join(gws, '.gemini', 'settings.json'), '{broken', 'utf8')
   assert.throws(() => injectGeminiMcp(gws, { http: 'http://h', agentId: 'a-2' }), /拒绝覆盖/)
-  // 召唤件：claude 斜杠命令 md + gemini TOML（prompt 必填——bundle 实证）。
-  const cl = claudeSummonArtifact({ boardUrl: BOARD })
-  assert.equal(cl.relativePath, '.claude/commands/stardeck.md')
-  assert.ok(cl.content.includes(JUMP_TEMPLATES.claude))
-  assert.equal(cl.content, readFileSync(join(repoRoot, 'tests', 'attach-snapshots', 'claude-stardeck.md'), 'utf8'))
-  const gm = geminiSummonArtifact({ boardUrl: BOARD })
-  assert.equal(gm.relativePath, '.gemini/commands/stardeck.toml')
-  assert.ok(gm.content.includes('prompt = """'))
-  assert.ok(gm.content.includes(JUMP_TEMPLATES.gemini))
-  assert.equal(gm.content, readFileSync(join(repoRoot, 'tests', 'attach-snapshots', 'gemini-stardeck.toml'), 'utf8'))
   // 探测：win32 优先包内入口（claude 原生 exe / gemini JS）。
   if (process.platform === 'win32') {
     assert.ok(detectClaudeBin('').includes('claude'), `claude 探测形：${detectClaudeBin('')}`)
@@ -262,7 +220,7 @@ test('附着面：claude/gemini 两席全件（argv/捕获/注入/跳转/召唤/
   rmSync(gws, { recursive: true, force: true, maxRetries: 3 })
 })
 
-test('附着面：qwen 席全件（argv/注入/跳转/召唤/探测；契约双证 VK+本机）', () => {
+test('附着面：qwen 席全件（argv/注入/跳转/探测；契约双证 VK+本机）', () => {
   // argv：-p 一次性 + --yolo 免批（VK qwen.rs 同款）+ --auth-type openai
   //（openai 兼容网关鉴权面；模型可选前置）。
   assert.deepEqual(qwenPrintArgs({ model: '', prompt: 'go' }), ['--auth-type', 'openai', '--yolo', '-p', 'go'])
@@ -279,12 +237,6 @@ test('附着面：qwen 席全件（argv/注入/跳转/召唤/探测；契约双�
   assert.equal(qcfg.mcpServers.stardeck!.env.STARDECK_AGENT, 'a-1')
   writeFileSync(join(qws, '.qwen', 'settings.json'), '{broken', 'utf8')
   assert.throws(() => injectQwenMcp(qws, { http: 'http://h', agentId: 'a-2' }), /拒绝覆盖/)
-  // 召唤件：.qwen/commands/stardeck.toml（gemini-cli 谱系 TOML 命令面）。
-  const qs = qwenSummonArtifact({ boardUrl: BOARD })
-  assert.equal(qs.relativePath, '.qwen/commands/stardeck.toml')
-  assert.ok(qs.content.includes('prompt = """'))
-  assert.ok(qs.content.includes(JUMP_TEMPLATES.qwen))
-  assert.equal(qs.content, readFileSync(join(repoRoot, 'tests', 'attach-snapshots', 'qwen-stardeck.toml'), 'utf8'))
   if (process.platform === 'win32') assert.ok(detectQwenBin('').endsWith('cli-entry.js') || detectQwenBin('') === 'qwen')
   assert.equal(detectQwenBin('C:/custom/qwen.js'), 'C:/custom/qwen.js')
   rmSync(qws, { recursive: true, force: true, maxRetries: 3 })

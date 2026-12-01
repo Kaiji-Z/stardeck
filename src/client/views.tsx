@@ -25,7 +25,7 @@ import { galaxyLayout, hqMoonPos, HQ_POS, moonPos, StarfieldMap, workspaceCreati
 import { Warzone } from './starfield3d.tsx'
 import { attemptPhaseOf, warLogOf, type WzBridgePlanet, type WzBridgeSquad, type WzLogFeedItem, type WzFrontNode } from './warzone-scene.ts'
 import { commandTasks, frontsOf, frontOfTaskMap, greedyRootHues, wsKeyOf, UNGROUPED_WS_KEY, type WarFront, type WzBridgeFrontLite } from './front.ts'
-import { warLogKindColor } from './war-tokens.ts'
+import { warLogKindColors } from './war-tokens.ts'
 import { PipeOverlay, type PipeFamily, type PipeStop } from './pipe-overlay.tsx'
 import { buildAlarmCron, nextRunOf, parseCron, type AlarmSpec } from '../schedule.ts'
 import { waitKindOf } from './waithint.ts'
@@ -1183,7 +1183,7 @@ export function reportBody(text: string, onOpenFile?: (name: string) => void): R
       const parts = t.v.split(/(【[^】]{1,16}】)/g)
       if (parts.length > 1) {
         return parts.map((seg, j) => /^【[^】]{1,16}】$/.test(seg)
-          ? createElement('span', { key: `${key}-tk${j}`, className: 'war-md-token', title: '结构化块标记——系统据此收割执行' }, seg)
+          ? createElement('span', { key: `${key}-tk${j}`, className: 'war-md-token', title: activeCopy().focusPage.mdTokenTitle }, seg)
           : seg)
       }
     }
@@ -1376,8 +1376,8 @@ export function FocusPage(props: { cmd: BoardCommand; chain: BoardTask[]; status
     setAttachBusy(true)
     fetch('/warroom/api/attach/jump', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ taskId: key }) })
       .then(async r => (await r.json()) as { ok?: boolean; error?: string })
-      .then(out => { setAttachNote(out.ok === true ? fp.attachJumpHint : `进入会话失败：${out.error ?? '未知'}`) })
-      .catch(() => { setAttachNote('进入会话失败：舰桥失联') })
+      .then(out => { setAttachNote(out.ok === true ? fp.attachJumpHint : activeCopy().attach.enterFail(out.error ?? activeCopy().attach.unknown)) })
+      .catch(() => { setAttachNote(activeCopy().attach.enterFailOffline) })
       .finally(() => { setAttachBusy(false) })
   }
   const staffAttachKey = cmd.staffSessionId ?? ''
@@ -1399,7 +1399,7 @@ export function FocusPage(props: { cmd: BoardCommand; chain: BoardTask[]; status
     fetch('/warroom/api/attach/history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ taskId: key }) })
       .then(async r => (await r.json()) as { ok?: boolean; error?: string } & Partial<SessionHistoryFace>)
       .then(out => {
-        if (out.ok !== true || out.messages === undefined) throw new Error(out.error ?? '未知')
+        if (out.ok !== true || out.messages === undefined) throw new Error(out.error ?? activeCopy().attach.unknown)
         setHist({ executor: out.executor ?? '', sessionId: out.sessionId ?? '', messages: out.messages })
       })
       .catch(err => { setHistError(`${fp.historyFail}${err instanceof Error ? err.message : String(err)}`) })
@@ -1436,7 +1436,7 @@ export function FocusPage(props: { cmd: BoardCommand; chain: BoardTask[]; status
     setSignBusy(true)
     setSignStatus('')
     void decidePlan(cmd.commandId, 'approve', signNote.trim() === '' ? undefined : signNote.trim(), signFieldsShown).then(out => {
-      setSignStatus(out.ok ? fp.signDone : `${fp.signFail}${out.error ?? '未知'}`)
+      setSignStatus(out.ok ? fp.signDone : `${fp.signFail}${out.error ?? activeCopy().attach.unknown}`)
       setSignBusy(false)
     })
   }
@@ -1445,7 +1445,7 @@ export function FocusPage(props: { cmd: BoardCommand; chain: BoardTask[]; status
     setSignBusy(true)
     setSignStatus('')
     void decidePlan(cmd.commandId, 'reject', signNote.trim()).then(out => {
-      setSignStatus(out.ok ? fp.signDone : `${fp.signFail}${out.error ?? '未知'}`)
+      setSignStatus(out.ok ? fp.signDone : `${fp.signFail}${out.error ?? activeCopy().attach.unknown}`)
       setSignBusy(false)
     })
   }
@@ -1461,7 +1461,7 @@ export function FocusPage(props: { cmd: BoardCommand; chain: BoardTask[]; status
     if (!clarifyCovered(answerText, optionSets) && clarifyProse(answerText) === '') return
     setAnswerBusy(true); setAnswerNote('')
     void answerCommand(cmd.commandId, answerText.trim().slice(0, 2000)).then(out => {
-      setAnswerNote(out.ok ? (out.note ?? fp.answerDone) : `${fp.answerFail}${out.error ?? '未知'}`)
+      setAnswerNote(out.ok ? (out.note ?? fp.answerDone) : `${fp.answerFail}${out.error ?? activeCopy().attach.unknown}`)
       if (out.ok) setAnswerText('')
       setAnswerBusy(false)
     })
@@ -3601,10 +3601,20 @@ export function warView(services: ClientServicesFace): () => ReactNode {
     useEffect(() => {
       const ops = opsRef.current
       if (ops === null) return
-      for (const body of ops.querySelectorAll<HTMLElement>('.war-col-body')) {
-        ;[...body.querySelectorAll<HTMLElement>('.war-card')].forEach((c, i) => { c.tabIndex = i === 0 ? 0 : -1 })
+      const layout = (): void => {
+        for (const body of ops.querySelectorAll<HTMLElement>('.war-col-body')) {
+          ;[...body.querySelectorAll<HTMLElement>('.war-card')].forEach((c, i) => { c.tabIndex = i === 0 ? 0 : -1 })
+        }
       }
-    })
+      layout()
+      // 2026-12 性能刀：本 effect 此前无 deps=每渲染全卡重排。改挂
+      // MutationObserver（只听 childList——tabIndex 是 attribute 变更不自触）
+      // 卡集增删时才重排；渲染路径零 DOM 扫描。harness 无 MO 时退化为挂载一次。
+      if (typeof MutationObserver === 'undefined') return
+      const mo = new MutationObserver(layout)
+      mo.observe(ops, { childList: true, subtree: true })
+      return () => { mo.disconnect() }
+    }, [])
     useEffect(() => {
       const on = (): void => { setWinW(window.innerWidth) }
       window.addEventListener('resize', on)
@@ -4068,7 +4078,8 @@ export function warView(services: ClientServicesFace): () => ReactNode {
       wzSquads.push({ sessionId: last.sessionId, wsPath: wsKeyOf(t.workspacePath) ?? '', phase: 'deployed', verb: null, paused: false, sourceCommandId: src, sourceLabel: src !== null ? commandTextOf.get(src) ?? null : null, live: false })
     }
     // V12.2：速报色 kind 化——值由 --war-log-* 令牌解析（浅压深/深原亮），不再散写 hex。
-    const logOrder = warLogKindColor('order'), logTriumph = warLogKindColor('triumph'), logRetreat = warLogKindColor('retreat'), logReview = warLogKindColor('review')
+    // 2026-12 性能刀：组读+主题轴缓存（此前每渲染 4 次 getComputedStyle 强制重算样式）。
+    const { order: logOrder, triumph: logTriumph, retreat: logRetreat, review: logReview } = warLogKindColors()
     // V16.4-R5 critique P1：速报动词并词典（下令/达成/败退/待验收——trek 败退→挫败）。
     const wzv = activeCopy().starfield
     const wzLogFeed: WzLogFeedItem[] = tabCmds.map(c => ({ ts: c.createdAt, color: logOrder, text: `${wzv.logOrder} · ${displayTitleOf(c.text).slice(0, 18)}` }))

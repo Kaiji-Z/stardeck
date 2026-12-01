@@ -25,6 +25,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createInterface as readlineCreateInterface } from 'node:readline'
 import { commanderOrderFor } from './prompts.ts'
+import { dossierSliceFor } from './dossier.ts'
 import { codexShimProviderArgs } from './codex-shim.ts'
 import { dshDeepseekBaseUrl } from './fleet-creds.ts'
 
@@ -75,7 +76,9 @@ export interface ExecutorAdapter {
 
 /** 征召令正文=正典 commanderOrderFor + stardeck 工具接入面（出口教学增量）。
  * face 决定接入面措辞：opencode/codex=经 MCP 桥；pi=经注入扩展（无 MCP）；
- * zcode=http 直连（无头不加载项目 MCP——2026-09-04 playground 实证）。 */
+ * zcode=http 直连（无头不加载项目 MCP——2026-09-04 playground 实证）。
+ * 工作区履历档案随令注入（dossierSliceFor 纯读切片——2026-12 接线轮：persona
+ * 承诺的「工作区履历」此前恒空=断头路，写路径 tools.archive 一直在产只没人读）。 */
 export function executorBrief(args: ExecutorSpawnArgs, face: 'mcp' | 'pi-extension' | 'http' = 'mcp'): string {
   const order = commanderOrderFor({
     maxUnits: 0,
@@ -83,7 +86,7 @@ export function executorBrief(args: ExecutorSpawnArgs, face: 'mcp' | 'pi-extensi
     title: args.title,
     workspacePath: args.workspacePath,
     acceptance: args.acceptance,
-    dossier: '',
+    dossier: dossierSliceFor(args.stateDir, args.workspacePath),
   })
   const surface = face === 'mcp'
     ? '【stardeck MCP 接入面】本工作区已接入 stardeck MCP 服务（server 名 stardeck，war_* 工具全量可用）：'
@@ -871,73 +874,6 @@ export function buildTerminalCommand(cwd: string, argv: string[], keepOpen = fal
     : { file: 'cmd.exe', args: ['/c', 'start', '/D', cwd, ...argv] }
 }
 
-/** opencode 召唤件：.opencode/command/stardeck.md（TUI 内 /stardeck 触发）。 */
-export function opencodeSummonArtifact(args: { boardUrl: string }): { relativePath: string; content: string } {
-  return {
-    relativePath: '.opencode/command/stardeck.md',
-    content: [
-      '---',
-      'description: 召唤 stardeck 舰桥（作战看板）',
-      '---',
-      `舰长要召唤 stardeck 舰桥。逐步执行，不要跳步：`,
-      `1. 用 shell 探测舰桥是否在线：curl -s -o /dev/null -w "%{http_code}" ${args.boardUrl}/warroom/api/board（200 即在线）。`,
-      `2. 在线：用 shell 打开浏览器（Windows: start "" "${args.boardUrl}/"；macOS: open "${args.boardUrl}/"；Linux: xdg-open "${args.boardUrl}/"），然后只回复「舰桥已开启：<url>」。`,
-      `3. 不在线：回复「舰桥 daemon 未启动」并给出本机 stardeck 仓库的启动方式（仓库目录内 pnpm start），不要伪造成功。`,
-    ].join('\n'),
-  }
-}
-
-/** pi 召唤件：.pi/extensions/stardeck-summon.ts（扩展命令，registerCommand）。 */
-export function piSummonArtifact(args: { boardUrl: string }): { relativePath: string; content: string } {
-  return {
-    relativePath: '.pi/extensions/stardeck-summon.ts',
-    content: [
-      '/**',
-      ` * stardeck 舰桥召唤命令（由 stardeck 生成）：TUI 内 /stardeck 触发。`,
-      ` * 探测舰桥在线 → 开浏览器；不在线给诚实指引。`,
-      ` * 跳会话模板（与舰桥 jump 面同构）：${JUMP_TEMPLATES.pi}。`,
-      ' */',
-      `const BOARD = "${args.boardUrl}"`,
-      '',
-      'export default function (pi: { registerCommand: (name: string, cmd: { description: string; handler: (args: string[], ctx: { ui: { notify: (msg: string, level?: string) => void } }) => Promise<void> }) => void }) {',
-      '  pi.registerCommand("stardeck", {',
-      '    description: "召唤 stardeck 舰桥（作战看板）",',
-      '    handler: async (_args, ctx) => {',
-      '      const online = await fetch(BOARD + "/warroom/api/board", { method: "GET" }).then((r) => r.ok).catch(() => false)',
-      '      const { exec } = await import("node:child_process")',
-      '      if (online) {',
-      '        if (process.platform === "win32") exec(`start "" "${BOARD}/"`)',
-      '        else if (process.platform === "darwin") exec(`open "${BOARD}/"`)',
-      '        else exec(`xdg-open "${BOARD}/"`)',
-      '        ctx.ui.notify(`舰桥已开启：${BOARD}`)',
-      '      } else {',
-      '        ctx.ui.notify("舰桥 daemon 未启动——先在 stardeck 仓库运行 pnpm start（默认 ' + args.boardUrl + '）", "warning")',
-      '      }',
-      '    },',
-      '  })',
-      '}',
-    ].join('\n'),
-  }
-}
-
-/** codex 召唤件（契约面，实弹零触碰）：~/.codex/prompts/stardeck.md。
- * 版本敏感：custom prompts 机制 churn（0.117 回归 openai/codex#15939/#15941，
- * 上游转向 /skill 体系）——文件自带适用性注记。 */
-export function codexSummonArtifact(args: { boardUrl: string }): { relativePath: string; content: string } {
-  return {
-    relativePath: 'prompts/stardeck.md',
-    content: [
-      '<!-- 适用性注记：codex custom prompts 机制版本敏感（0.117 起 /stardeck 可能不再出现在斜杠菜单，',
-      '      见 openai/codex#15939 #15941；上游正转向 /skill 体系）。若失效请按当时版本机制重装。 -->',
-      '召唤 stardeck 舰桥（作战看板）。执行：',
-      `1. 探测舰桥在线：curl -s -o /dev/null -w "%{http_code}" ${args.boardUrl}/warroom/api/board。`,
-      `2. 在线：打开浏览器（Windows: start "" "${args.boardUrl}/"；macOS: open "${args.boardUrl}/"），回复「舰桥已开启」。`,
-      '3. 不在线：回复「舰桥 daemon 未启动」+ 本机 stardeck 仓库启动方式（pnpm start）。不要伪造成功。',
-      `跳会话模板（与舰桥 jump 面同构）：${JUMP_TEMPLATES.codex}。`,
-    ].join('\n'),
-  }
-}
-
 // ═══ 执行者编号席别前缀（V24.1）═══
 // claimedBy/日志一眼可辨席别——`oc-` 曾是 opencode 独占时代的全席硬编码遗留，
 // pi/zcode 任务也叫 oc-xxx（舰长实抓）。未知席退前两字符，不抛错。
@@ -997,11 +933,26 @@ export function zcodeSessionCapture(opts: { stateDir: string; taskId: string; wo
  * 只动 mcpServers.stardeck 一项，首动备份 .stardeck/mcp.json.pre-stardeck，
  * 坏 JSON 拒绝覆盖。
  */
-export function injectZcodeMcp(workspacePath: string, args: { http: string; agentId: string }): void {
-  const cfgPath = join(workspacePath, '.mcp.json')
+/** JSON 注入器单一源（2026-12 审计轮抽合——zcode/.mcp.json 与 gemini/qwen
+ * settings.json 三席逐字节同构，此前各写一份已现漂移温床）：读旧配置→坏
+ * JSON 拒绝覆盖→首动备份 *.pre-stardeck→合并 mcpServers.stardeck→落盘。
+ * 家族纪律（备份/原子/幂等/坏 JSON 拒绝）改一处三席同享。 */
+function injectMcpServersJson(workspacePath: string, args: { http: string; agentId: string }, opts: {
+  /** 配置文件绝对路径。 */
+  cfgPath: string
+  /** 首动备份文件名（落 .stardeck/ 下）。 */
+  backupName: string
+  /** 席别差异字段（zcode 带 type:'stdio'；gemini/qwen 省略）。 */
+  extraEntry?: Record<string, unknown>
+  /** 首建配置前需先建的目录（gemini/qwen 的 .gemini/.qwen；根位配置不建）。 */
+  mkdirDir?: string
+  /** 错误文案里的文件名（教学错误指名道姓）。 */
+  label: string
+}): void {
+  const { cfgPath, backupName } = opts
   mkdirSync(join(workspacePath, '.stardeck'), { recursive: true })
   const entry = {
-    type: 'stdio',
+    ...opts.extraEntry,
     command: process.execPath,
     args: [mcpBridgePath()],
     env: { STARDECK_HTTP: args.http, STARDECK_AGENT: args.agentId },
@@ -1012,10 +963,10 @@ export function injectZcodeMcp(workspacePath: string, args: { http: string; agen
     try {
       existing = JSON.parse(raw) as Record<string, unknown>
     } catch (err) {
-      throw new Error(`工作区已有 .mcp.json 但不是合法 JSON，stardeck 拒绝覆盖（不毁用户配置）：${err instanceof Error ? err.message : String(err)}——请先修复该文件，巡检会自动补征。`)
+      throw new Error(`工作区已有 ${opts.label} 但不是合法 JSON，stardeck 拒绝覆盖（不毁用户配置）：${err instanceof Error ? err.message : String(err)}——请先修复该文件，巡检会自动补征。`)
     }
     if (existing !== undefined && typeof existing === 'object' && !Array.isArray(existing)) {
-      const backup = join(workspacePath, '.stardeck', 'mcp.json.pre-stardeck')
+      const backup = join(workspacePath, '.stardeck', backupName)
       if (!existsSync(backup)) writeFileSync(backup, raw, 'utf8')
       const servers = { ...((existing.mcpServers as Record<string, unknown> | undefined) ?? {}), stardeck: entry }
       writeFileSync(cfgPath, `${JSON.stringify({ ...existing, mcpServers: servers }, null, 2)}\n`, 'utf8')
@@ -1023,29 +974,12 @@ export function injectZcodeMcp(workspacePath: string, args: { http: string; agen
     }
     existing = undefined
   }
+  if (opts.mkdirDir !== undefined) mkdirSync(join(workspacePath, opts.mkdirDir), { recursive: true })
   writeFileSync(cfgPath, `${JSON.stringify({ mcpServers: { stardeck: entry } }, null, 2)}\n`, 'utf8')
 }
 
-/** zcode 召唤件：用户级 skill（~/.zcode/skills/stardeck/SKILL.md）——
- * zcode 斜杠命令即 skill（commands list 实证 plugin commands md 同机制）。 */
-export function zcodeSummonArtifact(args: { boardUrl: string }): { relativePath: string; content: string } {
-  return {
-    relativePath: 'skills/stardeck/SKILL.md',
-    content: [
-      '---',
-      'name: stardeck',
-      'description: 召唤 stardeck 舰桥（作战看板）——探测舰桥在线并打开浏览器；不在线给诚实指引。',
-      '---',
-      '# 召唤 stardeck 舰桥',
-      '',
-      '按序执行，不要跳步：',
-      `1. 用 shell 探测舰桥在线：curl -s -o /dev/null -w "%{http_code}" ${args.boardUrl}/warroom/api/board（200 即在线）。`,
-      `2. 在线：用 shell 打开浏览器（Windows: start "" "${args.boardUrl}/"；macOS: open "${args.boardUrl}/"；Linux: xdg-open "${args.boardUrl}/"），然后只回复「舰桥已开启：<url>」。`,
-      '3. 不在线：回复「舰桥 daemon 未启动」并给出本机 stardeck 仓库的启动方式（仓库目录内 pnpm start），不要伪造成功。',
-      '',
-      `跳会话模板（与舰桥 jump 面同构）：${JUMP_TEMPLATES.zcode}。`,
-    ].join('\n'),
-  }
+export function injectZcodeMcp(workspacePath: string, args: { http: string; agentId: string }): void {
+  injectMcpServersJson(workspacePath, args, { cfgPath: join(workspacePath, '.mcp.json'), backupName: 'mcp.json.pre-stardeck', extraEntry: { type: 'stdio' }, label: '.mcp.json' })
 }
 
 /** zcode 适配器（第四舰队）：--prompt 一次性框定 + 项目级 .mcp.json 注桥 +
@@ -1314,66 +1248,7 @@ export function claudeSessionCapture(opts: { stateDir: string; taskId: string; w
 /** gemini 工具面注入：`.gemini/settings.json` 的 mcpServers.stardeck（逐键合并
  * 只动本项；坏 JSON 拒绝覆盖——与 opencode/zcode 注入器同一纪律）。 */
 export function injectGeminiMcp(workspacePath: string, args: { http: string; agentId: string }): void {
-  const cfgPath = join(workspacePath, '.gemini', 'settings.json')
-  mkdirSync(join(workspacePath, '.stardeck'), { recursive: true })
-  const entry = { command: process.execPath, args: [mcpBridgePath()], env: { STARDECK_HTTP: args.http, STARDECK_AGENT: args.agentId } }
-  let existing: Record<string, unknown> | undefined
-  if (existsSync(cfgPath)) {
-    const raw = readFileSync(cfgPath, 'utf8')
-    try {
-      existing = JSON.parse(raw) as Record<string, unknown>
-    } catch (err) {
-      throw new Error(`工作区已有 .gemini/settings.json 但不是合法 JSON，stardeck 拒绝覆盖（不毁用户配置）：${err instanceof Error ? err.message : String(err)}——请先修复该文件。`)
-    }
-    if (existing !== undefined && typeof existing === 'object' && !Array.isArray(existing)) {
-      const backup = join(workspacePath, '.stardeck', 'gemini-settings.pre-stardeck')
-      if (!existsSync(backup)) writeFileSync(backup, raw, 'utf8')
-      const servers = { ...((existing.mcpServers as Record<string, unknown> | undefined) ?? {}), stardeck: entry }
-      writeFileSync(cfgPath, `${JSON.stringify({ ...existing, mcpServers: servers }, null, 2)}\n`, 'utf8')
-      return
-    }
-    existing = undefined
-  }
-  mkdirSync(join(workspacePath, '.gemini'), { recursive: true })
-  writeFileSync(cfgPath, `${JSON.stringify({ mcpServers: { stardeck: entry } }, null, 2)}\n`, 'utf8')
-}
-
-/** claude 召唤件：`.claude/commands/stardeck.md`（斜杠命令 /stardeck 触发）。 */
-export function claudeSummonArtifact(args: { boardUrl: string }): { relativePath: string; content: string } {
-  return {
-    relativePath: '.claude/commands/stardeck.md',
-    content: [
-      '---',
-      'description: 召唤 stardeck 舰桥（作战看板）——探测舰桥在线并打开浏览器；不在线给诚实指引。',
-      '---',
-      '# 召唤 stardeck 舰桥',
-      '',
-      '按序执行，不要跳步：',
-      `1. 用 shell 探测舰桥在线：curl -s -o /dev/null -w "%{http_code}" ${args.boardUrl}/warroom/api/board（200 即在线）。`,
-      `2. 在线：用 shell 打开浏览器（Windows: start "" "${args.boardUrl}/"；macOS: open "${args.boardUrl}/"；Linux: xdg-open "${args.boardUrl}/"），然后只回复「舰桥已开启：<url>」。`,
-      '3. 不在线：回复「舰桥 daemon 未启动」并给出本机 stardeck 仓库的启动方式（仓库目录内 pnpm start），不要伪造成功。',
-      '',
-      `跳会话模板（与舰桥 jump 面同构）：${JUMP_TEMPLATES.claude}。`,
-    ].join('\n'),
-  }
-}
-
-/** gemini 召唤件：`.gemini/commands/stardeck.toml`（自定义命令 TOML——
- * prompt 必填/description 可选，gemini-cli bundle TomlCommandDefSchema 实证）。 */
-export function geminiSummonArtifact(args: { boardUrl: string }): { relativePath: string; content: string } {
-  return {
-    relativePath: '.gemini/commands/stardeck.toml',
-    content: [
-      'description = "召唤 stardeck 舰桥（作战看板）：探测舰桥在线并打开浏览器；不在线给诚实指引。"',
-      'prompt = """',
-      '按序执行，不要跳步：',
-      `1. 用 shell 探测舰桥在线：curl -s -o /dev/null -w "%{http_code}" ${args.boardUrl}/warroom/api/board（200 即在线）。`,
-      `2. 在线：用 shell 打开浏览器（Windows: start "" "${args.boardUrl}/"；macOS: open "${args.boardUrl}/"；Linux: xdg-open "${args.boardUrl}/"），然后只回复「舰桥已开启：<url>」。`,
-      '3. 不在线：回复「舰桥 daemon 未启动」并给出本机 stardeck 仓库的启动方式（仓库目录内 pnpm start），不要伪造成功。',
-      `跳会话模板（与舰桥 jump 面同构）：${JUMP_TEMPLATES.gemini}。`,
-      '"""',
-    ].join('\n'),
-  }
+  injectMcpServersJson(workspacePath, args, { cfgPath: join(workspacePath, '.gemini', 'settings.json'), backupName: 'gemini-settings.pre-stardeck', mkdirDir: '.gemini', label: '.gemini/settings.json' })
 }
 
 /** claude 适配器（第五舰队）：-p 一次性 + .mcp.json 桥（与 zcode 同构注入器）
@@ -1401,7 +1276,10 @@ export const geminiAdapter: ExecutorAdapter = {
   id: 'gemini',
   async spawn(args) {
     mkdirSync(join(args.workspacePath, '.stardeck'), { recursive: true })
-    writeFileSync(join(args.workspacePath, '.stardeck', 'brief.md'), executorBrief(args), 'utf8')
+    // 简报走 http 面（2026-12 审计轮）：gemini 席的 MCP 面从未实弹（zcode 当年
+    // 同机制翻过车——无头不加载项目级 MCP 配置），http 直连是全席验证过的正典
+    // 通道；.mcp 注入保留（实弹转正后可翻回 mcp 面）。
+    writeFileSync(join(args.workspacePath, '.stardeck', 'brief.md'), executorBrief(args, 'http'), 'utf8')
     injectGeminiMcp(args.workspacePath, { http: args.http, agentId: args.agentId })
     return spawnCli(args.executorBin, geminiPrintArgs({ model: args.model, prompt: PROMPT }),
       {
@@ -1437,45 +1315,7 @@ export function qwenPrintArgs(args: { model: string; prompt: string }): string[]
 /** qwen 工具面注入：`.qwen/settings.json` 的 mcpServers.stardeck（gemini-cli
  * 分支谱系——项目级 settings 与 .gemini 同语义；逐键合并+坏 JSON 拒绝）。 */
 export function injectQwenMcp(workspacePath: string, args: { http: string; agentId: string }): void {
-  const cfgPath = join(workspacePath, '.qwen', 'settings.json')
-  mkdirSync(join(workspacePath, '.stardeck'), { recursive: true })
-  const entry = { command: process.execPath, args: [mcpBridgePath()], env: { STARDECK_HTTP: args.http, STARDECK_AGENT: args.agentId } }
-  let existing: Record<string, unknown> | undefined
-  if (existsSync(cfgPath)) {
-    const raw = readFileSync(cfgPath, 'utf8')
-    try {
-      existing = JSON.parse(raw) as Record<string, unknown>
-    } catch (err) {
-      throw new Error(`工作区已有 .qwen/settings.json 但不是合法 JSON，stardeck 拒绝覆盖（不毁用户配置）：${err instanceof Error ? err.message : String(err)}——请先修复该文件。`)
-    }
-    if (existing !== undefined && typeof existing === 'object' && !Array.isArray(existing)) {
-      const backup = join(workspacePath, '.stardeck', 'qwen-settings.pre-stardeck')
-      if (!existsSync(backup)) writeFileSync(backup, raw, 'utf8')
-      const servers = { ...((existing.mcpServers as Record<string, unknown> | undefined) ?? {}), stardeck: entry }
-      writeFileSync(cfgPath, `${JSON.stringify({ ...existing, mcpServers: servers }, null, 2)}\n`, 'utf8')
-      return
-    }
-    existing = undefined
-  }
-  mkdirSync(join(workspacePath, '.qwen'), { recursive: true })
-  writeFileSync(cfgPath, `${JSON.stringify({ mcpServers: { stardeck: entry } }, null, 2)}\n`, 'utf8')
-}
-
-/** qwen 召唤件：`.qwen/commands/stardeck.toml`（gemini-cli 同款 TOML 命令面）。 */
-export function qwenSummonArtifact(args: { boardUrl: string }): { relativePath: string; content: string } {
-  return {
-    relativePath: '.qwen/commands/stardeck.toml',
-    content: [
-      'description = "召唤 stardeck 舰桥（作战看板）：探测舰桥在线并打开浏览器；不在线给诚实指引。"',
-      'prompt = """',
-      '按序执行，不要跳步：',
-      `1. 用 shell 探测舰桥在线：curl -s -o /dev/null -w "%{http_code}" ${args.boardUrl}/warroom/api/board（200 即在线）。`,
-      `2. 在线：用 shell 打开浏览器（Windows: start "" "${args.boardUrl}/"；macOS: open "${args.boardUrl}/"；Linux: xdg-open "${args.boardUrl}/"），然后只回复「舰桥已开启：<url>」。`,
-      '3. 不在线：回复「舰桥 daemon 未启动」并给出本机 stardeck 仓库的启动方式（仓库目录内 pnpm start），不要伪造成功。',
-      `跳会话模板（与舰桥 jump 面同构）：${JUMP_TEMPLATES.qwen}。`,
-      '"""',
-    ].join('\n'),
-  }
+  injectMcpServersJson(workspacePath, args, { cfgPath: join(workspacePath, '.qwen', 'settings.json'), backupName: 'qwen-settings.pre-stardeck', mkdirDir: '.qwen', label: '.qwen/settings.json' })
 }
 
 /** qwen 适配器（第七舰队，实验性）：-p 一次性 + .qwen/settings.json 注桥 +
@@ -1486,7 +1326,8 @@ export const qwenAdapter: ExecutorAdapter = {
   id: 'qwen',
   async spawn(args) {
     mkdirSync(join(args.workspacePath, '.stardeck'), { recursive: true })
-    writeFileSync(join(args.workspacePath, '.stardeck', 'brief.md'), executorBrief(args), 'utf8')
+    // 简报走 http 面（同 gemini：MCP 面从未实弹——诚实通道，注入保留）。
+    writeFileSync(join(args.workspacePath, '.stardeck', 'brief.md'), executorBrief(args, 'http'), 'utf8')
     injectQwenMcp(args.workspacePath, { http: args.http, agentId: args.agentId })
     return spawnCli(args.executorBin, qwenPrintArgs({ model: args.model, prompt: PROMPT }),
       {

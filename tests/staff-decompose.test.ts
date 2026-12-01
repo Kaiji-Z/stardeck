@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { appendDirectiveEvent, foldDirectives, loadDirectives, type DirectiveEvent } from '../src/directives.ts'
 import { readFeatureFlags, type FeatureFlags } from '../src/flags.ts'
 import { warTools, type SubagentsServiceFace } from '../src/tools.ts'
-import { relayPromptFor } from '../src/relay.ts'
+import { relayPromptFor } from '../src/prompts.ts'
 import type { Roster } from '../src/units.ts'
 
 /** V6 命令拆解（flag staff-decompose）：war_decompose 呈批（复用计划卡）+

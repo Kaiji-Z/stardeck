@@ -1,3 +1,4 @@
+import { activeCopy } from './copy.ts'
 /**
  * The war map's shared store: an SSE channel (`/warroom/api/events`) drives
  * immediate refreshes when the board revision moves, with a slow safety poll
@@ -266,7 +267,7 @@ export async function closeTask(taskId: string, verdict: string): Promise<{ ok: 
     })
     const body = await res.json() as { ok?: boolean; error?: string }
     if (body.ok === true) return { ok: true }
-    return { ok: false, error: body.error ?? '未知错误' }
+    return { ok: false, error: body.error ?? activeCopy().attach.unknown }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
@@ -449,7 +450,7 @@ export async function abandonCommand(commandId: string, reason: string): Promise
     })
     const body = await res.json() as { ok?: boolean; error?: string }
     if (body.ok === true) return { ok: true }
-    return { ok: false, error: body.error ?? '未知错误' }
+    return { ok: false, error: body.error ?? activeCopy().attach.unknown }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
@@ -545,16 +546,31 @@ class WarBoardStore {
     this.lastRev = undefined
   }
 
+  private tickInFlight = false
+  private tickQueued = false
   private async tick(): Promise<void> {
+    // 单飞+合并（2026-12 性能刀）：SSE rev 帧/安全轮询/动作后 refresh 三源同窗
+    // 并发触发时，旧实现放任并发 fetch 且慢的旧响应可能后到覆写新板（乱序回写
+    // ——revision 只驱动拉取不校验写回）。在途期间的新触发只立 queued 旗，
+    // 本轮结束后补跑一轮拿最新。
+    if (this.tickInFlight) { this.tickQueued = true; return }
+    this.tickInFlight = true
     try {
-      const res = await fetch('/warroom/api/board')
-      if (!res.ok) throw new Error(`board HTTP ${res.status}`)
-      const data = await res.json() as BoardData
-      this.snapshot = data
-      if (data.revision !== undefined) this.lastRev = data.revision
-      this.error = null
-    } catch (err) {
-      this.error = err instanceof Error ? err.message : String(err)
+      do {
+        this.tickQueued = false
+        try {
+          const res = await fetch('/warroom/api/board')
+          if (!res.ok) throw new Error(`board HTTP ${res.status}`)
+          const data = await res.json() as BoardData
+          this.snapshot = data
+          if (data.revision !== undefined) this.lastRev = data.revision
+          this.error = null
+        } catch (err) {
+          this.error = err instanceof Error ? err.message : String(err)
+        }
+      } while (this.tickQueued)
+    } finally {
+      this.tickInFlight = false
     }
     for (const l of this.listeners) l()
   }

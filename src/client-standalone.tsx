@@ -160,6 +160,23 @@ function App(): ReturnType<typeof createElement> {
   // pointerup，键盘用户 Tab 到球后按 Enter 无反应=假可达）。
   const dragRef = useRef<{ sx: number; sy: number; or: number; ob: number; moved: boolean; last: BallPos } | null>(null)
   const suppressClickRef = useRef(false)
+  // 2026-12 性能刀：拖拽期间不走 setBallPos（球位 state 挂在 App 根——每
+  // pointermove 全板重渲染一次）。改为直接改球/浮窗的 DOM style（实时跟随
+  // 不变——浮窗 style 由 panelStyle 同源推导），pointerup 才落 state+持久化
+  // （整场拖拽只付一次重渲染）。四锚点全量覆写：panelStyle 择向可能落
+  // left/top——拖过视口中线换向时旧锚必须清掉（React 提交面同理）。
+  const applyPosDom = (pos: BallPos): void => {
+    const ball = ballRef.current
+    if (ball !== null) { ball.style.right = `${pos.right}px`; ball.style.bottom = `${pos.bottom}px` }
+    const panel = panelRef.current
+    if (panel !== null) {
+      const style = panelStyle(pos, panelSize)
+      panel.style.right = style.right !== undefined ? `${style.right}px` : ''
+      panel.style.bottom = style.bottom !== undefined ? `${style.bottom}px` : ''
+      panel.style.left = style.left !== undefined ? `${style.left}px` : ''
+      panel.style.top = style.top !== undefined ? `${style.top}px` : ''
+    }
+  }
   const onBallDown = (e: ReactPointerEvent<HTMLButtonElement>): void => {
     if (e.button !== 0) return
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -173,15 +190,16 @@ function App(): ReturnType<typeof createElement> {
     if (!d.moved && Math.abs(dx) + Math.abs(dy) < 6) return
     d.moved = true
     d.last = clampPos({ right: d.or + dx, bottom: d.ob + dy })
-    setBallPos(d.last)
+    applyPosDom(d.last)
   }
   const onBallUp = (): void => {
     const d = dragRef.current
     dragRef.current = null
     if (d === null || !d.moved) return
     suppressClickRef.current = true
-    setBallPos(clampPos(d.last))
-    try { localStorage.setItem(BALL_KEY, JSON.stringify(clampPos(d.last))) } catch { /* 隐私模式 */ }
+    const pos = clampPos(d.last)
+    setBallPos(pos)
+    try { localStorage.setItem(BALL_KEY, JSON.stringify(pos)) } catch { /* 隐私模式 */ }
   }
   const onBallClick = (): void => {
     if (suppressClickRef.current) { suppressClickRef.current = false; return }
@@ -209,8 +227,9 @@ function App(): ReturnType<typeof createElement> {
       try { location.hash = `#war-cmd-${commandId}` } catch { /* 隐私模式 */ }
     }
   }, [])
-  const loadFleet = useCallback((): void => {
-    fetch('/warroom/api/fleet').then(r => r.json()).then((f: { ok?: boolean; active?: FleetState['active']; seats?: FleetState['seats']; proxyLoop?: boolean; fleetInject?: boolean; loopKeySource?: 'none' | 'config' | 'env' }) => {
+  const loadFleet = useCallback((refresh?: boolean): void => {
+    // refresh=「重新探测」钮——绕 daemon 侧 TTL 缓存真探（否则 60s 内点钮=旧结果）。
+    fetch(`/warroom/api/fleet${refresh === true ? '?refresh=1' : ''}`).then(r => r.json()).then((f: { ok?: boolean; active?: FleetState['active']; seats?: FleetState['seats']; proxyLoop?: boolean; fleetInject?: boolean; loopKeySource?: 'none' | 'config' | 'env' }) => {
       if (f.ok === true && f.active !== undefined && f.seats !== undefined) setFleet({ active: f.active, seats: f.seats, proxyLoop: f.proxyLoop, fleetInject: f.fleetInject, loopKeySource: f.loopKeySource })
     }).catch(() => { /* daemon 不在——仍放行进甲板（读投影会显示离线态） */ })
       .finally(() => { setFleetSettled(true) })
@@ -222,10 +241,10 @@ function App(): ReturnType<typeof createElement> {
     fetch('/warroom/api/fleet', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ executor, model }) })
       .then(async r => {
         const out = await r.json().catch(() => ({ ok: false, error: `HTTP ${r.status}` })) as { ok?: boolean; error?: string; note?: string }
-        if (out.ok !== true) setError(`舰队绑定失败：${out.error ?? `HTTP ${r.status}`}——可返回甲板继续用当前舰队，或重试。`)
+        if (out.ok !== true) setError(activeCopy().head.bindFail(out.error ?? `HTTP ${r.status}`))
         else if (typeof out.note === 'string' && out.note !== '') setBindNote(out.note) // 回执一句：舰队胶囊 tooltip
       })
-      .catch(() => { setError('舰队绑定失败：舰桥失联（daemon 不在？）——可返回甲板，或起服后重试。') })
+      .catch(() => { setError(activeCopy().head.bindFailOffline) })
       .finally(() => { setPhase('board') }
       )
   }, [])
@@ -239,14 +258,14 @@ function App(): ReturnType<typeof createElement> {
     // 装」）——聊天窗经内置 loop 仍可用（BYOK），执行链诚实缺席；有可绑席则
     // 维持绑定优先（原行为不变）。
     const noReadySeat = !fleet.seats.some(s => seatStatusOf(s) === 'ready')
-    return createElement(fleetGate, { fleet, onEnter: enter, dismissible: phase === 'switch' || noReadySeat, onDismiss: () => { setPhase('board') }, error, onReprobe: loadFleet })
+    return createElement(fleetGate, { fleet, onEnter: enter, dismissible: phase === 'switch' || noReadySeat, onDismiss: () => { setPhase('board') }, error, onReprobe: () => loadFleet(true) })
   }
   const bc = activeCopy().bridge
   // 舰队胶囊：常驻（球上方一档；旗 OFF 无球时落底角）——切舰队只影响后续征召。
   const pill = fleet !== undefined
     ? createElement('button', {
         className: `war-root war-tg-pill${bridgeOn ? '' : ' war-tg-pill-solo'}`, type: 'button', 'data-bridge-fleet': '1',
-        title: bindNote !== '' ? `切换舰队（只影响后续征召）\n${bindNote}` : '切换舰队（只影响后续征召）',
+        title: activeCopy().head.fleetPillTitle(bindNote),
         style: { '--war-fs': String(panelFs) } as CSSProperties,
         onClick: () => { setPhase('switch') },
       }, activeCopy().head.fleetPill(fleet.active.executor).replace(' ⇄', ''))

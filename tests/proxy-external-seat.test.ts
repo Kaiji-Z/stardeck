@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
-import { issueProxySeat, seatByToken, loadProxySeats, hashToken, proxySeatsPath } from '../src/proxy-seats.ts'
+import { issueProxySeat, revokeProxySeat, seatByToken, loadProxySeats, hashToken, proxySeatsPath } from '../src/proxy-seats.ts'
 import { loadDirectives } from '../src/directives.ts'
 import { loadCampaign } from '../src/events.ts'
 
@@ -39,12 +39,34 @@ test('纯面：签发往返——token 只此一次，落盘只存哈希；二�
   }
 })
 
-test('纯面：坏文件读作空表（诚实降级不炸启动）', () => {
+test('纯面：坏文件读作空表（诚实降级不炸启动）+ 就地自愈为合法空表（2026-12 审计轮）', () => {
   const dir = mkdtempSync(join(tmpdir(), 'stardeck-proxyseats-bad-'))
   try {
     writeFileSync(proxySeatsPath(dir), '{broken json！！', 'utf8')
     assert.deepEqual(loadProxySeats(dir), [])
     assert.equal(seatByToken(dir, 'x'.repeat(48)), null)
+    // 自愈：坏文件被就地重写为合法空表——不再留每次读取都被静默忽略的尸体文件。
+    const healed = JSON.parse(readFileSync(proxySeatsPath(dir), 'utf8')) as { seats: unknown[] }
+    assert.deepEqual(healed.seats, [], '坏文件已重写为合法空表')
+    // 自愈后签发照常。
+    const { seatId } = issueProxySeat(dir)
+    assert.equal(loadProxySeats(dir).length, 1, '自愈后签发正常')
+    void seatId
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('纯面：撤销座（2026-12 审计轮——capability 的收面）：撤销后 token 403；幂等；他座不受累', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'stardeck-proxyseats-revoke-'))
+  try {
+    const a = issueProxySeat(dir)
+    const b = issueProxySeat(dir)
+    assert.equal(revokeProxySeat(dir, a.seatId), true, '在册座撤销=true')
+    assert.equal(seatByToken(dir, a.token), null, '撤销座 token 立即失效')
+    assert.equal(seatByToken(dir, b.token)?.seatId, b.seatId, '他座不受累')
+    assert.equal(revokeProxySeat(dir, a.seatId), false, '重复撤销=false（幂等面）')
+    assert.equal(revokeProxySeat(dir, 'proxyx-不存在'), false, '不在册 seatId=false')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

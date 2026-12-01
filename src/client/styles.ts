@@ -307,7 +307,6 @@ body[data-ds-dark-theme] .war-root{
 .war-dispatch .war-command-card{flex:0 0 320px;min-width:0}
 /* V12.2 critique P1：调度轨道分段铭牌——竖排小路标（活跃段 | 收官段），
  * 扫读不用整轨滚完；单段在场时视图层不挂牌。 */
-.war-track-seg{flex:0 0 auto;align-self:center;writing-mode:vertical-rl;padding:10px 5px;border-radius:var(--war-r-sm);font-size:calc(12px*var(--war-fs));font-weight:600;letter-spacing:.14em;color:var(--war-text-2);border:1px dashed var(--war-border);user-select:none;white-space:nowrap}/* V13.2：text-3 实测 3.5:1（critique B 抓）——分段铭牌是 12px 正文级 */
 
 /* --- cards ------------------------------------------------------------------ */
 .war-card{border:1px solid var(--war-border);border-radius:var(--war-r-md);background:var(--war-card-bg);padding:8px 10px;display:flex;flex-direction:column;gap:6px;transition:border-color .12s ease,transform .12s ease,box-shadow .12s ease,opacity .15s ease}
@@ -334,9 +333,7 @@ body[data-ds-dark-theme] .war-root{
 .war-chip .war-chip-grade.gr-L0{color:var(--war-done)}
 .war-chip .war-chip-grade.gr-L1{color:var(--war-run)}
 .war-chip .war-chip-grade.gr-L2{color:var(--war-wait)}
-.war-ws{font-size:calc(12px*var(--war-fs));color:var(--war-text-2);font-family:var(--war-font-code);word-break:break-all;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .war-brief{font-size:calc(12px*var(--war-fs));line-height:1.5;color:var(--war-text-2);white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.war-report-body{font-size:calc(12px*var(--war-fs));background:var(--war-well-bg);border-radius:var(--war-r-sm);padding:6px 10px;white-space:pre-wrap;color:var(--war-text-1)}
 
 /* status chip colors —— 状态语义四色 + 中性：
  * 蓝=机器在动（进行/直发档/定时）、琥珀=等你（对话/呈批/等待警示）、
@@ -347,7 +344,6 @@ body[data-ds-dark-theme] .war-root{
 .war-chip.st-reported,.war-chip.oc-reported{color:var(--war-text-1);border-color:var(--war-border-hover)}
 .war-chip.st-closed,.war-chip.oc-done{color:var(--war-done);border-color:var(--war-done-border)}
 .war-chip.st-failed,.war-chip.oc-fail{color:var(--war-fail);border-color:var(--war-fail-border)}
-.war-chip.pri-high{color:var(--war-fail);border-color:var(--war-fail-border);font-weight:600}
 /* command-zone chip colors —— V9.13 语义拆分：received=大副在动（蓝）、
  * talking=等你回答（琥珀，与台账 warn ghost/收件箱 k-clarify 同族对齐）。 */
 .war-chip.st-draft{color:var(--war-text-2)}
@@ -360,10 +356,6 @@ body[data-ds-dark-theme] .war-root{
 .war-chip.gr-L1{color:var(--war-run);border-color:var(--war-run-border)}
 .war-chip.gr-L2{color:var(--war-wait);border-color:var(--war-wait-border)}
 /* V5 分诊理由行（命令详情浮层） */
-.war-note{margin-top:6px;font-size:calc(12px*var(--war-fs));color:var(--war-text-2)}
-/* V5-R3 计划卡（命令详情浮层内） */
-.war-plan{margin-top:10px;border:1px solid var(--war-border);border-radius:var(--war-r-sm);padding:8px 10px}
-.war-plan-head{font-size:calc(12px*var(--war-fs));font-weight:600;color:var(--war-text-1);margin-bottom:4px}
 .war-plan-body{font-size:calc(12px*var(--war-fs));color:var(--war-text-1);max-height:240px;overflow:auto} /* V19 铺面：pre-wrap 撤除（md 块管间距），段内换行保真移 .war-md-p */
 
 /* quality-tier palette（状态令牌族的刻意映射：common=中性/fine=绿/rare=蓝/
@@ -463,22 +455,15 @@ body[data-ds-dark-theme] .war-root{
 .war-waithint{font-size:calc(12px*var(--war-fs));color:var(--war-text-2);background:var(--war-well-bg);border-radius:var(--war-r-sm);padding:4px 8px}
 
 /* 任务链行（命令详情浮层）：一环一行，点行跳任务卡 */
-.war-chain-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--war-border);border-radius:var(--war-r-sm);background:var(--war-zone-bg);cursor:pointer;transition:border-color .12s ease}
-.war-chain-row:hover{border-color:var(--war-run-border)}
-.war-chain-row .war-title{flex:1 1 auto}
-.war-chain-meta{font-size:calc(12px*var(--war-fs));color:var(--war-text-3);white-space:nowrap}
-.war-loot-summary{font-size:calc(12px*var(--war-fs));color:var(--war-done);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .war-waiting{font-size:calc(12px*var(--war-fs));color:var(--war-text-2)}
 
 /* misc card furniture */
-.war-lock{font-size:calc(12px*var(--war-fs));color:var(--war-text-2);display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
 .war-loot{display:flex;flex-wrap:wrap;gap:6px}
 .war-loot-item{font-size:calc(12px*var(--war-fs));padding:4px 8px;border-radius:var(--war-r-sm);background:var(--war-well-bg);border:1px dashed var(--war-border);color:var(--war-text-2)}
 .war-loot-item.tests{color:var(--war-done);border-color:var(--war-done-border)}
 .war-evi{font-size:calc(12px*var(--war-fs));display:flex;flex-direction:column;gap:2px;padding:4px 8px;border-radius:var(--war-r-sm);background:var(--war-well-bg)}
 .war-evi .ok{color:var(--war-done)}
 .war-evi .bad{color:var(--war-fail)}
-.war-cron{font-size:calc(12px*var(--war-fs));color:var(--war-run)}
 .war-fail{font-size:calc(12px*var(--war-fs));color:var(--war-fail);background:var(--war-well-bg);border-radius:var(--war-r-sm);padding:6px 10px}
 .war-mark{font-size:calc(14px*var(--war-fs));font-weight:700;line-height:1}
 /* V9.13 语义对齐：!! 前缀=强制 L0 直发（绿族，与 gr-L0 同）；?? 前缀=强制 L2
@@ -492,8 +477,6 @@ body[data-ds-dark-theme] .war-root{
 .war-modal-title{font-size:calc(15px*var(--war-fs));font-weight:600}
 .war-modal-sub{font-size:calc(12px*var(--war-fs));color:var(--war-text-2);margin:4px 0 10px}
 .war-detail-body{overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:2px 2px 8px}
-.war-detail-section{font-size:calc(12px*var(--war-fs));font-weight:600;color:var(--war-text-2);letter-spacing:.04em;margin-top:4px}
-.war-detail-text{font-size:calc(13px*var(--war-fs));white-space:pre-wrap;color:var(--war-text-1)}
 .war-modal-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:10px;border-top:1px solid var(--war-border-soft)}
 .war-modal.wide{max-width:720px}
 .war-composer{width:100%;min-height:88px;resize:vertical;font-family:var(--war-font);font-size:calc(13px*var(--war-fs));color:var(--war-text-1);background:var(--war-well-bg);border:1px solid var(--war-border);border-radius:var(--war-r-md);padding:10px 12px;outline:none}
@@ -502,12 +485,10 @@ body[data-ds-dark-theme] .war-root{
 .war-cd-answer:focus{border-color:var(--war-run-border)}
 
 /* --- external thread cards + dock home pill (v3) ---------------------------- */
-.war-col-actions{margin-left:auto;display:inline-flex;gap:6px}
 .war-external-card{border-style:dashed}
 .war-chip.ext-badge{color:var(--war-wait);border-color:var(--war-wait-border);font-weight:600}
 .war-btn.war-detach{padding:1px 8px;font-size:calc(12px*var(--war-fs));line-height:calc(16px*var(--war-fs))}
 /* V9 命令详情·相关会话入口：一行一会话（讨论/执行），点开进宿主会话窗口。 */
-.war-cd-sessions{display:flex;flex-direction:column;gap:6px}
 .war-cd-session{display:flex;align-items:center;gap:8px;border:1px solid var(--war-border);border-radius:var(--war-r-sm);background:var(--war-well-bg);padding:4px 10px;cursor:pointer;font-family:var(--war-font);text-align:left}
 .war-cd-session:hover{border-color:var(--war-run-border)}
 /* --- buttons ------------------------------------------------------------------ */
@@ -529,7 +510,6 @@ body[data-ds-dark-theme] .war-root{
 .war-root :focus-visible{outline:2px solid var(--war-focus);outline-offset:2px}
 /* V8 决策失败 toast：绝对定位浮层（不推挤列区），岛下方右上。 */
 .war-actionerr{position:absolute;bottom:136px;right:24px;z-index:70;display:flex;align-items:center;gap:8px;max-width:480px;margin:0;padding:6px 10px;border-radius:var(--war-r-sm);border:1px solid var(--war-fail-border);background:var(--war-pop-bg);color:var(--war-fail);font-size:calc(12px*var(--war-fs));box-shadow:var(--war-shadow-2)}
-.war-legend-btn{padding:2px 10px;line-height:calc(18px*var(--war-fs));font-size:calc(12px*var(--war-fs));flex:0 0 auto}
 
 /* --- D40 老板视图验收行（报告舱「等你定夺」批处理面）--------------------------- */
 .war-boss-row{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--war-border-hover);border-radius:var(--war-r-md);background:var(--war-card-bg);box-shadow:var(--war-shadow-1)}
@@ -604,7 +584,6 @@ body[data-ds-dark-theme] .war-root{
 .war-hq-row-btn{flex:0 0 auto}
 .war-hq-row-done{flex:0 0 auto;font-size:calc(12px*var(--war-fs));font-weight:600;color:var(--war-done)}
 .war-hq-row-path{font-size:calc(12px*var(--war-fs));color:var(--war-text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
-.war-hq-picker-done{flex:0 0 auto;font-size:calc(12px*var(--war-fs));color:var(--war-done)}
 /* V17 归档行/确认条（聚焦页决策带下方）。 */
 .war-archive-row{display:flex;align-items:center;gap:8px;margin-top:6px}
 .war-archive-btn:disabled{cursor:not-allowed;opacity:.5}
@@ -712,8 +691,6 @@ h2.war-col-title{margin:0;font-size:calc(13px*var(--war-fs))}
 /* --- D23 澄清协议会议室（V21.1/V21.4）：问题列表 + 选择题选项组 -------------
  * 会议室的「目标指向明确」长在样式上：问干醒目、选项是小号可点标签（点选
  * 即拼装进答复框），选中态高亮回写——读题、点选、送达三步不离开同卡。 */
-.war-clarify{margin:6px 0 2px;padding:8px 10px;border:1px solid var(--war-border);border-radius:var(--war-r-sm);background:var(--war-well-bg)}
-.war-clarify .war-subdetail-title{margin-bottom:4px}
 .war-clarify-q{margin:0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:8px}
 .war-clarify-q li{line-height:calc(18px*var(--war-fs))}
 .war-clarify-stem{color:var(--war-text-1)}
@@ -863,17 +840,12 @@ body[data-ds-dark-theme] .war-root .war-stars{position:absolute;inset:0;
 .war-wz-tip .tt-row b{color:var(--war-wz-tip-value);font-weight:600;font-family:var(--war-font-code);white-space:nowrap}
 .war-wz-tip .tt-emph{color:var(--war-wz-tip-emph)}
 .war-wz-chip{padding:1px 9px;border-radius:99px;font-size:calc(12px*var(--war-fs));font-weight:700;font-family:var(--war-font)}
-.war-wz-chip.st-wait{color:var(--war-wz-chip-wait-text);background:var(--war-wz-chip-wait-bg);border:1px solid var(--war-wz-chip-wait-border)}
 .war-wz-chip.st-battle{color:var(--war-wz-chip-battle-text);background:var(--war-wz-chip-battle-bg);border:1px solid var(--war-wz-chip-battle-border)}
-.war-wz-chip.st-held{color:var(--war-wz-chip-held-text);background:var(--war-wz-chip-held-bg);border:1px solid var(--war-wz-chip-held-border)}
 /* V18.2 星球生命周期态 chip（悬停卡状态位：settled 绿/failed 红/idle 中性） */
 .war-wz-chip.st-settled{color:var(--war-wz-chip-settled-text);background:var(--war-wz-chip-settled-bg);border:1px solid var(--war-wz-chip-settled-border)}
 .war-wz-chip.st-failed{color:var(--war-wz-chip-failed-text);background:var(--war-wz-chip-failed-bg);border:1px solid var(--war-wz-chip-failed-border)}
 .war-wz-chip.st-idle{color:var(--war-wz-chip-idle-text);background:var(--war-wz-chip-idle-bg);border:1px solid var(--war-wz-chip-idle-border)}
 /* V11.5：雷达=值班默认态，浮舱/坞是操作面恒在场（原 wz-cmd 全屏让位休眠） */
-.war-s3d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.war-s3d-overlay{position:absolute;inset:0;pointer-events:none}
-.war-s3d-overlay .war-planet,.war-s3d-overlay .war-orb{position:absolute;left:0;top:0;pointer-events:auto;will-change:transform}
 .war-s3d-overlay .war-orb-ghost{position:absolute;left:0;top:0}
 .war-s3d-overlay .war-hq{position:absolute;left:0;top:0;pointer-events:none;font-size:0} /* 太阳本体在 canvas；DOM 只留语义（title/aria） */
 /* V11.3：canvas 行星已真实化，DOM 球退位成细环锚点（免得像颗黑月压在星球上） */
@@ -929,9 +901,6 @@ body:has([data-bridge-panel]) .war-map-hint{display:none}
 .war-orb-ghost{position:absolute;transform:translate(-50%,-50%);width:10px;height:10px;border-radius:50%;border:2px solid var(--war-done);background:transparent;opacity:.6;pointer-events:none}
 .war-orb-ghost.fail{border-color:var(--war-fail)}
 /* --- V10-R3b 星域态悬浮舱：中列让位恒星系后，左右两列窄幅半透明浮起 ---------- */
-.war-ops.war-map{grid-template-columns:minmax(230px,19%) minmax(0,1fr) minmax(230px,21%)}
-.war-ops.war-map .war-zone{background:color-mix(in srgb, var(--war-card-bg) 78%, transparent);border-color:transparent;box-shadow:0 8px 28px color-mix(in srgb,#000 18%,transparent)}
-body[data-ds-dark-theme] .war-root .war-ops.war-map .war-zone{box-shadow:0 8px 30px color-mix(in srgb,#000 55%,transparent)}
 @supports (backdrop-filter: blur(8px)){
   .war-ops.war-map .war-zone{backdrop-filter:blur(9px)}
 }
@@ -973,10 +942,6 @@ body[data-ds-dark-theme] .war-root .war-board.war-mapmode .war-zone{box-shadow:0
 /* 组性信号②：历代状态 pip——罗马数字=代数，颜色=该代状态（四档语义 + 灰=未战而终） */
 .war-gen-pips{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto}
 .war-gen-pip{width:8px;height:8px;border-radius:50%;padding:0;font-size:0;background:currentColor;flex:0 0 auto}
-.war-gen-pip.st-run{color:var(--war-run-strong)}
-.war-gen-pip.st-wait{color:var(--war-wait)}
-.war-gen-pip.st-done{color:var(--war-done)}
-.war-gen-pip.st-fail{color:var(--war-fail)}
 .war-gen-pip.st-idle{color:var(--war-text-3)}
 .war-gen-pip.now{width:10px;height:10px;outline:1.5px solid currentColor;outline-offset:2px} /* 卡面=最新代：放大+描环 */
 .war-gen-pip.more{font-size:calc(12px*var(--war-fs));width:auto;height:16px;background:none;color:var(--war-text-2);font-weight:600;padding:0 2px} /* >4 代截头=总代数 chip（V13.5：12px 底线+精确深度） */
@@ -1049,8 +1014,6 @@ body[data-ds-dark-theme] .war-root .war-board.war-mapmode .war-zone{box-shadow:0
 .war-session-body{overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
 .war-session-msg{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1px solid var(--war-border-soft);border-radius:6px;background:var(--war-card-bg)}
 /* critique B 取证（side-tab）：角色区分改底色微染，不再三条 3px 左边条。 */
-.war-session-msg.war-session-user{background:color-mix(in srgb, var(--war-run-strong) 7%, var(--war-card-bg))}
-.war-session-msg.war-session-assistant{background:var(--war-card-bg)}
 .war-session-meta{font-size:calc(12px*var(--war-fs));color:var(--war-text-3);letter-spacing:.04em}
 .war-session-part{font-size:calc(13px*var(--war-fs));line-height:1.7;color:var(--war-text-1);white-space:pre-wrap;word-break:break-word}
 .war-session-reasoning{color:var(--war-text-3);font-style:italic}
@@ -1122,8 +1085,6 @@ body[data-ds-dark-theme] .war-root .war-front-group{background:color-mix(in srgb
 .war-inbox-front{display:flex;align-items:center;gap:6px;padding:4px 10px 2px;border-radius:var(--war-r-sm);background:color-mix(in srgb,var(--chain-hue,#888) 7%,transparent)} /* V16.4：侧条退役——头内 war-front-dot 已 carry 链色 */
 .war-inbox-front-text{font-size:calc(12px*var(--war-fs));font-weight:600;color:var(--war-text-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 2D 星域战线航迹（SVG viewBox 0 0 100 100 非等比——描边 vector-effect 防拉伸变形） */
-.war-front-badge2d{position:absolute;transform:translate(-50%,-50%);z-index:1;font-size:calc(12px*var(--war-fs));font-weight:600;line-height:1;padding:2px 7px;border-radius:var(--war-r-pill);color:var(--war-text-1);background:color-mix(in srgb,var(--chain-hue,#888) 30%,var(--war-pop-bg));border:1px solid color-mix(in srgb,var(--chain-hue,#888) 55%,transparent);pointer-events:none}
-.war-front-badge2d.settled{opacity:.55}
 /* V14 点星球看战线：星球⊃战线 清单浮层（3D/2D 同类名同形） */
 /* V18.3 聚焦态钉住悬停卡内嵌战线清单（bfpanel 弹窗退役并入；行样式承 bfpanel-row
  * 血统：链色底染+hover 加深，链色经行上 war-chain-hue-N 类的 --chain-hue 变量）。 */

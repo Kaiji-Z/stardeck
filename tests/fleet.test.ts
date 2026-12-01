@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { probeFleet, fleetSeatIds, bindableSeatIds, seatLabelOf } from '../src/fleet.ts'
+import { probeFleet, probeFleetCached, probeFleetCacheClear, fleetSeatIds, bindableSeatIds, seatLabelOf } from '../src/fleet.ts'
 import { seatStatusOf } from '../src/client/fleet-gate.tsx'
 
 test('席位正典清单：十二席（双席正典后六席可选 + 二半证降不可选 + 四契约）；双语 note 齐', () => {
@@ -81,4 +81,22 @@ test('席位卡三分语义（绑定门诚实证）：可绑定 / 受限·实验
   assert.equal(seatStatusOf({ ok: true, experimental: true }), 'limited') // codex 席：契约在档但本机有已知阻碍
   assert.equal(seatStatusOf({ ok: false }), 'absent')
   assert.equal(seatStatusOf({ ok: false, experimental: true }), 'absent') // 未检出优先于实验性
+})
+
+test('probeFleetCached（2026-12 性能刀）：TTL 内复用同一引用；换覆盖键重探；清缓存重探', () => {
+  // .ts 入口=缺省探针零 spawn（白名单纪律）——缓存语义测试不付真探成本。
+  const override = join(tmpdir(), 'stardeck-fleet-cache', 'fake.ts')
+  probeFleetCacheClear()
+  try {
+    const first = probeFleetCached(override)
+    const second = probeFleetCached(override)
+    assert.equal(second, first, 'TTL 内同一引用=命中缓存（不再串行 spawnSync）')
+    const otherOverride = probeFleetCached(join(override, 'x.ts'))
+    assert.notEqual(otherOverride, first, '换覆盖键=重探（bin 面变了）')
+    probeFleetCacheClear()
+    const third = probeFleetCached(override)
+    assert.notEqual(third, first, '显式清缓存=重探（refresh=1 面）')
+  } finally {
+    probeFleetCacheClear() // 不把本测缓存泄漏进其他用例
+  }
 })

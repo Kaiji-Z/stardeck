@@ -252,7 +252,11 @@ export function ingestSourceTrigger(
 }
 
 /** 孤儿建卡自愈（崩溃窗：directive 已建但 seen 未落——确定性 id 使重放 no-op，
- *  这里只补记 seen 使幂等键闭合；daemon sourceTick 每轮扫一遍，无孤儿即空转）。 */
+ *  这里只补记 seen 使幂等键闭合；daemon sourceTick 每轮扫一遍，无孤儿即空转）。
+ *  2026-12 审计轮注记：本函数治的是**老账本时代的写入窗**——现行 ingest 走
+ *  appendSourceEvents 批量单写（jsonl.ts 单次 write），「directive 已建而 seen
+ *  未落」的窗口已被写级原子收窄到近零；此扫每 15s 全 seen 表空转属保险丝而
+ *  非主路径，不另加节流逻辑，留着兜老账本即可。 */
 export function healOrphanAdmissions(stateDir: string, now: Date = new Date()): number {
   const fold = loadSourceFold(stateDir)
   const events: SourceEvent[] = []

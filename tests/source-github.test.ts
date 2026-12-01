@@ -13,8 +13,9 @@ const { pollGithub, postGithubComment, issueNumberFromThreadKey } = await import
 
 interface MockState { issuesHits: number; commentHits: number; posted: Array<{ number: number; body: string }> }
 
-/** mock GitHub：/issues 与 /issues/comments 各回固定清单；/issues/N/comments 收帖。 */
-async function mockGithub(issues: unknown[], comments: unknown[]): Promise<{ server: Server; base: string; state: MockState }> {
+/** mock GitHub：/issues 与 /issues/comments 各回固定清单；/issues/N/comments 收帖。
+ * failComments=评论端点回 500（分流判据②的失败窗）。 */
+async function mockGithub(issues: unknown[], comments: unknown[], opts: { failComments?: boolean } = {}): Promise<{ server: Server; base: string; state: MockState }> {
   const state: MockState = { issuesHits: 0, commentHits: 0, posted: [] }
   const server = createServer((req, res) => {
     const url = req.url ?? ''
@@ -26,6 +27,11 @@ async function mockGithub(issues: unknown[], comments: unknown[]): Promise<{ ser
     }
     if (req.method === 'GET' && url.startsWith('/repos/o/r/issues/comments?')) {
       state.commentHits += 1
+      if (opts.failComments === true) {
+        res.writeHead(500, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ message: 'boom' }))
+        return
+      }
       res.writeHead(200, { 'content-type': 'application/json' })
       res.end(JSON.stringify(comments))
       return
@@ -74,10 +80,12 @@ test('轮询：issue/PR 分野 + 订阅线程评论过滤 + 游标推进到 max(
     assert.ok(!out.triggers.some(t => t.externalId.includes('3402')))
     // 时间序（occurredAt 升序）。
     assert.deepEqual(out.triggers.map(t => t.occurredAt), [...out.triggers.map(t => t.occurredAt)].sort())
-    // 游标=max(updated_at of 已入账触发器)——**不含被滤评论**（02:10 的 #99）：
-    // 晚订阅安全（卡后建时该评论仍会被 since=02:00 再次带回并入账；GitHub
-    // since 语义=>=，等值边也回）。代价=被滤评论每轮多带一次、客户端滤掉，可接受。
-    assert.equal(out.watermark, '2026-11-10T02:00:00Z')
+    // 游标分流（2026-12）：issues 流游标=issues/PR 的 max(updated_at)（01:30），
+    // 评论流游标独立=已入账评论的 max(updated_at)（02:00，**不含被滤评论**
+    // 02:10 的 #99——晚订阅安全：卡后建时该评论仍会被 since 再次带回并入账，
+    // GitHub since 语义>=，等值边也回；代价=被滤评论每轮多带一次、客户端滤掉）。
+    assert.equal(out.watermark, '2026-11-10T01:30:00Z')
+    assert.equal(out.commentWatermark, '2026-11-10T02:00:00Z')
     // 时间序断言的补：issue 12 的 threadKey。
     assert.equal(out.triggers.find(t => t.externalId === 'issue:12')?.threadKey, 'github:o/r#12')
   } finally {
@@ -100,6 +108,41 @@ test('轮询：无订阅不拉评论（省配额）；HTTP 错误不抛带回执
   assert.notEqual(out2.error, undefined, '错误带回执')
   assert.deepEqual(out2.triggers, [], '零触发器')
   assert.equal(out2.watermark, 'x', '游标不动（下轮重试不丢事件）')
+})
+
+test('游标分流（2026-12 饿死修复）：双游标独立推进；评论页失败保窗；缺省回落迁移面', async () => {
+  const mock = await mockGithub([ISSUE_12, PR_13], [COMMENT_ON_12, COMMENT_ON_99])
+  try {
+    // ① 分流：issues 游标推到 01:30（PR_13），评论游标独立推到 02:00（被滤的
+    //   02:10 #99 不推）——互不挤压，issues 先到的新游标不再关评论的窗。
+    const out = await pollGithub({
+      apiBase: mock.base, repo: 'o/r', token: 't', watermark: '2026-11-10T00:00:00Z', commentWatermark: '2026-11-10T01:00:00Z',
+      subscribedThreadKeys: ['github:o/r#12'],
+    })
+    assert.equal(out.watermark, '2026-11-10T01:30:00Z')
+    assert.equal(out.commentWatermark, '2026-11-10T02:00:00Z')
+  } finally { await new Promise<void>(r => mock.server.close(() => r())) }
+  // ② 评论页失败：issues 游标照常推进，评论游标保原值（窗口内评论下轮重取
+  //   ——旧单游标实现此处会带着 issues 已推进的游标落盘=窗口内评论永久丢失）。
+  const broken = await mockGithub([ISSUE_12], [], { failComments: true })
+  try {
+    const out2 = await pollGithub({
+      apiBase: broken.base, repo: 'o/r', token: 't', watermark: '2026-11-10T00:00:00Z', commentWatermark: '2026-11-10T00:30:00Z',
+      subscribedThreadKeys: ['github:o/r#12'],
+    })
+    assert.notEqual(out2.error, undefined)
+    assert.equal(out2.watermark, '2026-11-10T01:00:00Z', 'issues 游标照常推进（数据已到手）')
+    assert.equal(out2.commentWatermark, '2026-11-10T00:30:00Z', '评论游标保原值（不丢窗）')
+  } finally { await new Promise<void>(r => broken.server.close(() => r())) }
+  // ③ 迁移面：commentWatermark 缺省回落 watermark（老单游标部署零配置升级）。
+  const fresh = await mockGithub([ISSUE_12], [COMMENT_ON_12])
+  try {
+    const out3 = await pollGithub({
+      apiBase: fresh.base, repo: 'o/r', token: 't', watermark: '2026-11-10T00:30:00Z',
+      subscribedThreadKeys: ['github:o/r#12'],
+    })
+    assert.equal(out3.commentWatermark, '2026-11-10T02:00:00Z', '评论游标从回落基线起独立推进')
+  } finally { await new Promise<void>(r => fresh.server.close(() => r())) }
 })
 
 test('回帖：POST 形状与回执；threadKey 解析', async () => {

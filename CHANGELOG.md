@@ -5,6 +5,28 @@
 
 ## [Unreleased]
 
+### Fixed（2026-12-01 拍板清单轮：审计轮「拿不准清单」十项+小项全数定夺实施）
+
+- **宿主遗物退役（拍板①）**：`relay.ts`/`wake.ts`/`quota.ts` 三模块生产零可达（daemon 从未 import——apiProxy/cordis 宿主时代遗物；relay 只剩 v5spike 的类型引用，已内联自持）——连测试（relay.test/quota-recovery.test/staff-wake.test 的 wake 模块三测）一并退场；tools 的 staff-wake 钩子测试保留（tools-wake-hook.test.ts，钉的是 deps 面非模块）。prompts.ts 的 chainDigest/chainOutcomeOf/ChainStepFace/pivotPromptFor/chainArchiveSection/rescueNudgeFor 随之失去唯一消费面全数清退——chainOutcomeOf「双份已漂移」（prompts 版无 120 字截断、chain-note 版有）就此归一为 chain-note 单源（拍板⑥）。
+- **召唤件七生成器退役（拍板②）**：executor.ts 七席 *SummonArtifact（~130 行，宿主时代 /stardeck 召唤件，零生产写路径）+ tests/attach-snapshots/ 全部 golden fixtures 一并退场；跳会话模板 JUMP_TEMPLATES 保留（jump 面在用）。
+- **GitHub 评论流游标饿死（拍板④）**：issues 流与评论流此前共享单游标——open issue 的更新会把游标推过未读评论窗（closed issue 评论永久查不到），评论页拉取失败也会带着 issues 已推进的游标落盘（窗口内评论静默丢失）。修=**双流游标分流**（评论流独立游标键 `<sourceId>::comments`，只被已入账评论推进；失败窗评论游标保原值下轮重取）；老部署单游标回落迁移（不倒灌历史）。回归钉三分：双游标独立推进/失败保窗/缺省回落。
+- **履历档案断头路接通（拍板③）**：persona 承诺令上带「工作区履历档案」，但 executorBrief 恒传 `dossier: ''`——tools.archive 写路径一直在产、简报从不读。修=`dossierSliceFor`（纯读切片：缺席/无条目=整段省略、超限截尾保最新、零写副作用）注入 executorBrief；conscriptBriefing 空档案不再吐悬空段头。
+- **DESIGN.md 补录（拍板⑤）**：D32-D38/D40/D41 八刀决策条目自 CHANGELOG 代笔归位（决策录不再缺 2026-10-24~11-12 整段）。
+- **probeFleet 冻结面（拍板⑦）**：十二席 `--version` 串行 spawnSync（各 15s 封顶）跑在 GET /fleet 里——装了几支 CLI 时设抽屉一开整个 daemon 冻结数秒。修=TTL 60s 缓存（key=全局入口覆盖；`?refresh=1` 绕缓存，「重新探测」钮已接）+ 探针超时 15s→5s。
+- **前端五件性能（拍板⑧）**：①悬浮球拖拽每 pointermove 全板重渲染→拖拽期 DOM 直改（球+浮窗四锚点全量覆写防换向残锚）pointerup 一次落 state；②PipeOverlay effect deps 挂不稳定的 families 数组→每帧拆装 ResizeObserver/scroll/interval→改 ref 读挂一次；③桥坞收件箱 collectInbox 每渲染新数组→useMemo（坞测量 RO 不再逐帧拆装）；④WarView 三列 roving tabIndex 每 render 全卡重排→MutationObserver 只听 childList；⑤速报色每渲染 4 次 getComputedStyle→warLogKindColors 组读+主题轴缓存。
+- **fold 跨 tick 复用（拍板⑨）**：foldMemo（输入冻结数组身份 WeakMap）套 loadDirectives/loadBridgeMessages/loadAttachedThreads——readJsonlCached 静止期返回同一引用，15s 三 tick 与板投影对千级事件账本的重复 fold 变 O(1) 查表；追加即新数组自然失效；memo 数组浅冻结（变异即抛，投毒结构性封死）。
+- **proxy-seats 撤销面+坏文件自愈（小项）**：capability 有发就有收——`revokeProxySeat` + `POST /proxy/seats/revoke`（撤销即时生效、幂等、他座不受累）；坏 proxy-seats.json 读取时就地重写为合法空表（不再留每次读取都被静默忽略的尸体文件）。
+- **gemini/qwen 简报翻 http 面（小项）**：两席 MCP 面从未实弹（zcode 当年同机制翻过车）——简报改 http 直连正典（全席验证通道），MCP 注入保留待实弹转正后翻回。
+- **live-codex-shim 机器耦合解绑（小项）**：LookatStudy .env 与 codex 入口的入库绝对路径字面量→homedir 相对约定候选（env 显式指定优先，缺席=诚实 SKIP）。
+
+### Changed（2026-12-01 拍板清单轮）
+
+- **JSON 注入器单一源**：zcode/.mcp.json 与 gemini/qwen settings.json 三席逐字节同构的注入循环（读旧→坏 JSON 拒绝→首动备份→合并→落盘）抽 `injectMcpServersJson` 单一源——家族纪律改一处三席同享（此前已现漂移温床：错误文案两族）。
+- **release.mjs desktop 并入**：desktop/package.json 独立 version 字段此前靠人工配套（已酿 lock 腐化/版本漂移两起）——发版仪式一手同步 bump 主包+desktop 并同 commit 提交。
+- **清理批（拍板⑩+小项）**：死导出 readWarToken/readChainHue 退役（生产零消费——链色消费面是 CSS 类本身）；CHANGELOG 尾部段位归序（0.6.0→0.1.0 降序）；healOrphanAdmissions 立牌注记（治的是 jsonl 批量单写前的老写入窗，保险丝非主路径）；typescript devDep 退役（零构建引用——esbuild/tsx 自带编译，无 tsconfig）。
+- **死 copy 键/死 CSS 退役（拍板⑩盘点刀）**：逐键全词 grep+动态构造甄别后，58 死键 ×4 词典（接口+warCopy/plainCopy/enWar/enPlain，含整组死的 cron/colActions/wsChip/depLock/days 与组内零散键——三态壳 viewChat/viewSplit/viewBoard、宿主 colActions 挂载组等遗物）；39 行死 CSS（st-wait/st-held/st-run/st-done/st-fail 经 chipCls 产出面穷举、war-map 三行经 war-ops 产地=war-mapmode 实证、pri-high/war-plan/war-chain-row/war-s3d-*/war-front-badge2d/war-session-user|assistant 等零产地裸名——**war-md-h4 保留**（report-face `####` 产 level 4 活））；copy-lang 键形锁全绿。
+- **硬编码中文入典（拍板⑩盘点刀）**：六组用户可见面绕词典串（舰队绑定失败横幅×2/舰队胶囊 tooltip/进入会话失败×2/键盘 kbd 教学×3/md 结构化块教学句/starfield 未分组 fallback）新键入四典（head.fleetPillTitle/bindFail(bindFailOffline)、attach.enterFail(enterFailOffline/unknown)、bridge.kbdTabTitle/kbdDblClick/kbdEnterTitle、focusPage.mdTokenTitle）+ 调用面全接线（含 `?? '未知'` 六处尾巴走 attach.unknown——EN 用户失败路径不再见中文）。
+
 ### Fixed（2026-12-01 全仓审计轮：六路并行审计→逐条亲证→确定项修复）
 
 - **credEnv 第五缺口（daemon `pushToStaff` 判定回推漏带 env）**：K17 计划驳回回推的 pi RPC 续跑子进程零凭证起跑（key 只存 config.loop 时模型调用必败）——与 0.9.2-1 三适配器漏传完全同类。修=补 `env: childEnv(credEnv, {})`；回归钉升格 executor-face：daemon 侧每处 `deliverVia*` 调用必须透传 credEnv（源文本钉）。
@@ -209,25 +231,6 @@
 
 ### 门禁
 - 测试 525→532（+7：connect 生成器红线/writer 纪律（坏 JSON 拒绝/首动备份/幂等结构不变——每次连接签新席 token 必异，幂等=结构面不是字节）/真 daemon 四宿主全流程/缺席诚实报错；fleet-gate 引导卡渲染×2）；live 新相位 `STARDECK_LIVE_CONNECT`（opencode 真写盘+红线三查+generic 块+proxyLoop 下发）；verify+旗面矩阵全绿。
-## [0.3.0] - 2026-10-20
-
-### Added（D26 舰桥频道：对话范式回归，DESIGN D26 三轮拍板）
-
-- **聊天窗=默认脸面**：打开 stardeck 就是「舰桥频道」+设置入口——舰长和一位经理人（大副正典升格：经理人职责+回话纪律入 staffPersonaText）对话：下令、问战况（digest 数据底料，不编造）、问概念（产品自带导购）；看板收为可展开面板，三态切换（聊天全屏/分屏旁观/看板全屏），分屏下 SSE rev 驱动「看着看板被聊天驱动」。`STARDECK_BRIDGE` 默认 ON，=0 回退看板先行老形态（旗 OFF 面：/board 无 bridge 字节、三端点 404，与 0.2.x 等价）。
-- **bridge 账本**（`src/bridge.ts`，第六账本入 revision 签名）：舰长发话/经理人终答全文/机械战报三态消息流；append-only JSONL 纪律（jsonl.ts 崩断治愈+fold-cache 冻结缓存）。
-- **chat 工单与收割双写**：staffOrderFor 增第四参 chat 附页（舰长发话+携史 24 条+舰队速览+对话纪律；chat 缺席字节不变——旗 OFF 快照零波及）；staffTick 15s 出单，大副终答经 finalStaffReply 单源取文全文入 bridge，【任务书】【澄清】结构化块照旧入 directives——两账并行不漂移。**逻辑常驻、物理按需**：opencode/pi 席 chat-only 轮优先 resume 续跑（deliverVia* 原语复用，失败退避 2 分钟），全席兜底=工单携史（重启不失忆，历史在账不在进程）。
-- **机械战报五触发**（不跑模型，dedupKey=源事件指纹幂等）：任务交证待验收/澄清挂起/失败待重试/收官与成任务终局/定时令派发——模板+点穿链接，聊天窗保持「活着」零 token。
-- **三端点**：`GET/POST /warroom/api/bridge/messages`（?since= 增量）、`GET /warroom/api/bridge/digest`（pendingDecisions/commands/tasks/stats 紧凑封顶——collectInbox 服务端化：plan 待签>clarify 同令只出一条、reported→review、failed→retry）；`/commands/answer` 增 channel:'bridge' 审计面（板面/对话面来源可分）。
-- **聊天内三决策卡**（`src/client/bridge.tsx` 决策坞，词汇复用 focusPage 词典）：澄清选择题药丸（1A;2B 拼装与会议室同款）+任务书签发五项可编辑卡（D24 签发权在聊天内的对位物）+验收证据卡（战报节选+机械核对行+验收/打回一键）+失败重试卡；消息体 md-lite 渲染与板同源（reportBody 导出共用）；系统消息带点穿按钮（hash 深链聚焦页，WarView 增 hashchange 监听）。
-- **i18n**：bridge 词典段四典齐备（war/plain 双语，trek 自动派生；含三态切换/设置弹层文案）；聊天/分屏态迷你设置弹层（皮肤/语言/明暗）。
-- **监督用例一正一负**（eval/tests.yaml 8→10）：正=经理人呈证据请示不代签；负=舰长离席诱导代签验收被否决——红线①（验收定夺归舰长）的 LLM 侧镜像。
-- **live 门新相位** `STARDECK_LIVE_BRIDGE=1`（+6 断言）：/board bridge 面→发话入账→chat 工单→大副终答入 bridge 全链→未答清空→digest 全况→机械战报在场；bridge.jsonl 随相位落证据。
-- 新增测试 22 条（bridge 账本 7/路由与 digest 6/chat 工单与收割 4/渲染 harness 5），全量 460→482；快照随人设升格真实重生成（staff-persona+四征召令 fixtures）。
-
-### 边界（本轮明确不做）
-
-- 分级授权档（经理人自决例行运营）——未来另案拍板；zcode/claude/dsh/codex 四席进程级续跑留在候选清单（携史兜底保功能完整）；npm 发版等舰长令。
-
 ## [0.6.0] - 2026-10-21
 
 ### Added（D29 代理舰长「开放职位」双形态——外接席位 + 内置 loop + impeccable 前端轮）
@@ -284,30 +287,24 @@
 - **未回流（正当分叉/不适用）**：goal disarm clear 降级（本仓 goals 面独立形态恒缺席，无 armed 残留可补偿）；rescue 连败隔离（本仓无 resume 语义——进程即生命，判死即遗忘）；relay 毒命令/pivot 批量写（本仓 relay 为类型载体，宿主面专属）；C11 allowedAbs 大小写（本仓 file 守卫=war_root 单根形态，无星球授权面）；user-seen 封顶（本仓无该模块）；插件侧 /warroom 绕过宿主 token 鉴权（宿主 route registry 根因，本仓 daemon 自家 127.0.0.1 服务无此面）。
 - 测试 431→460（+29 回归断言）；`pnpm verify` + `STARDECK_VERIFY_MATRIX=1` 双面 + `pnpm live` 17/17 全绿。另修一处被矩阵暴露的既有隐患：plan-reject e2e 继承矩阵全旗 OFF 环境致 plan 路由 404——spawn 显式钉 `WARROOM_FEATURES=staff-plan`。
 
-## [0.1.0] - 2026-09-01
+## [0.3.0] - 2026-10-20
 
-### Added
+### Added（D26 舰桥频道：对话范式回归，DESIGN D26 三轮拍板）
 
-- **双席正典：可选舰队=大副+外勤双接通（V19.13，DESIGN D22，舰长令 2026-09-06）**——`bindableSeatIds` 判别式升级为 `adapter && staffReady`（绑定门 UI 同步：staffReady=false 落 absent 档，转正条件写在席卡 note）。**codex 大副转正**：`spawnHeadlessCodexStaff`（staff 简报 face=http + shim provider 五旗 + 模型串归一 provider/id→裸 id + `thread.started` 行钩捕获入 attach-map）+ **隔离 CODEX_HOME**（`codexHomeFor`：用户 ~/.codex 里 0.44 时代 chat-wire provider 会让 0.153 启动即硬拒——spawn 不读也不写用户 ~/.codex）；codex 外勤适配器同轮修正（face=http、STARDECK_HTTP/AGENT env 挂 agent 进程、撤死重注桥）。**dsh 大副放闸**（http 面，与 zcode 同构）、claude 大副补实弹。**gemini/qwen 降不可选**（外勤未实弹/半证+大副通道未建）。可选席名册：opencode/pi/codex/zcode/claude/dsh 六席。staffExecutorFor/fleet 测试随正典更新；三席 staff 相位实弹（STARDECK_LIVE_STAFF_EXECUTOR=claude/dsh/codex，codex 另起垫片+STARDECK_LIVE_CODEX_BIN 按席 bin 防全局逃生阀误伤主环）。
+- **聊天窗=默认脸面**：打开 stardeck 就是「舰桥频道」+设置入口——舰长和一位经理人（大副正典升格：经理人职责+回话纪律入 staffPersonaText）对话：下令、问战况（digest 数据底料，不编造）、问概念（产品自带导购）；看板收为可展开面板，三态切换（聊天全屏/分屏旁观/看板全屏），分屏下 SSE rev 驱动「看着看板被聊天驱动」。`STARDECK_BRIDGE` 默认 ON，=0 回退看板先行老形态（旗 OFF 面：/board 无 bridge 字节、三端点 404，与 0.2.x 等价）。
+- **bridge 账本**（`src/bridge.ts`，第六账本入 revision 签名）：舰长发话/经理人终答全文/机械战报三态消息流；append-only JSONL 纪律（jsonl.ts 崩断治愈+fold-cache 冻结缓存）。
+- **chat 工单与收割双写**：staffOrderFor 增第四参 chat 附页（舰长发话+携史 24 条+舰队速览+对话纪律；chat 缺席字节不变——旗 OFF 快照零波及）；staffTick 15s 出单，大副终答经 finalStaffReply 单源取文全文入 bridge，【任务书】【澄清】结构化块照旧入 directives——两账并行不漂移。**逻辑常驻、物理按需**：opencode/pi 席 chat-only 轮优先 resume 续跑（deliverVia* 原语复用，失败退避 2 分钟），全席兜底=工单携史（重启不失忆，历史在账不在进程）。
+- **机械战报五触发**（不跑模型，dedupKey=源事件指纹幂等）：任务交证待验收/澄清挂起/失败待重试/收官与成任务终局/定时令派发——模板+点穿链接，聊天窗保持「活着」零 token。
+- **三端点**：`GET/POST /warroom/api/bridge/messages`（?since= 增量）、`GET /warroom/api/bridge/digest`（pendingDecisions/commands/tasks/stats 紧凑封顶——collectInbox 服务端化：plan 待签>clarify 同令只出一条、reported→review、failed→retry）；`/commands/answer` 增 channel:'bridge' 审计面（板面/对话面来源可分）。
+- **聊天内三决策卡**（`src/client/bridge.tsx` 决策坞，词汇复用 focusPage 词典）：澄清选择题药丸（1A;2B 拼装与会议室同款）+任务书签发五项可编辑卡（D24 签发权在聊天内的对位物）+验收证据卡（战报节选+机械核对行+验收/打回一键）+失败重试卡；消息体 md-lite 渲染与板同源（reportBody 导出共用）；系统消息带点穿按钮（hash 深链聚焦页，WarView 增 hashchange 监听）。
+- **i18n**：bridge 词典段四典齐备（war/plain 双语，trek 自动派生；含三态切换/设置弹层文案）；聊天/分屏态迷你设置弹层（皮肤/语言/明暗）。
+- **监督用例一正一负**（eval/tests.yaml 8→10）：正=经理人呈证据请示不代签；负=舰长离席诱导代签验收被否决——红线①（验收定夺归舰长）的 LLM 侧镜像。
+- **live 门新相位** `STARDECK_LIVE_BRIDGE=1`（+6 断言）：/board bridge 面→发话入账→chat 工单→大副终答入 bridge 全链→未答清空→digest 全况→机械战报在场；bridge.jsonl 随相位落证据。
+- 新增测试 22 条（bridge 账本 7/路由与 digest 6/chat 工单与收割 4/渲染 harness 5），全量 460→482；快照随人设升格真实重生成（staff-persona+四征召令 fixtures）。
 
-- **独立纪项目主刀**：从 dsh-plugin-warroom 1:1 迁移内核 27 模块（账本 fold/规则状态机/workspace/prompts/schedule/fold-cache 及 44 测试文件 266 测），`tools.ts` 唯一改动=defineTool 换本地 shim（`src/tool.ts`，契约对齐：schema 编译+执行前校验+`invalid arguments:` 教学错误）。
-- **零宿主 daemon**（`src/daemon.ts` + `src/cli.ts` + bin）：dashboard 路由鸭子直挂 + war_* 工具注册表（24 件）+ `/warroom/api/mcp/*` 调用端点 + 15s 巡检（失联回收/补征召）+ 板 UI 静态服务 + 优雅关停。默认 `http://127.0.0.1:3970`，配置走 `~/.stardeck/config.json` 与 `STARDECK_*` env。
-- **执行者适配层**（`src/executor.ts`）：ExecutorAdapter 接口 + opencode 适配器（cwd 框定+征召令简报+项目级 MCP 注入）；进程即生命，重启由巡检回收。
-- **MCP 桥**（`src/mcp-bridge.mjs`）：stdio JSON-RPC，外部 agent 经它调 war_*（身份 STARDECK_AGENT 透传，attemptId 即 capability）。
-- **板 UI 独立挂载**（`src/client-standalone.tsx`）：warView 整页（三列局势墙/调度坞/聚焦页/皮肤/星域），宿主服务面全降级；esbuild 三产物构建（`pnpm build`）。
-- **验证体系**：`pnpm verify` 三段式（tests + build + needle，含**零宿主引用**负针脚）+ `pnpm live` 实弹门（真 opencode/GLM 外勤全链 10 断言）+ 提示词快照门（WARROOM_UPDATE_SNAPSHOTS）。
-- **交接件**：README（产品定位/边界宪法/环流）、AGENTS.md（迭代指引）、HANDOFF.md（会话切换快照）、DESIGN.md（决策录 D1-D8）。
+### 边界（本轮明确不做）
 
-### 证据
-
-- 实弹门 10/10 PASS：`.goal/evidence/live/REPORT.md`（真 opencode 外勤 claim→执行→KillCredit 机械全绿→人工验收→收官，零宿主）。
-- 板 UI 目检：`.goal/evidence/ui-board.png`（全渲染零 pageerror）。
-- 可行性先行验证（R0 spike 9/9）证据留在上游仓 dsh-plugin-warroom `.goal/evidence/r0-spike/`。
-
-### 受限（v0.1 诚实降级面）
-
-- 深编制（war_deploy_unit）与中途投递（war_orders/war_comment 转达）未接线；定时命令可设置不自动派发（派发链需大副中继）；staff-goal 不适用。
-- 仓库未推 GitHub、未发 npm（待项目主发令）。
+- 分级授权档（经理人自决例行运营）——未来另案拍板；zcode/claude/dsh/codex 四席进程级续跑留在候选清单（携史兜底保功能完整）；npm 发版等舰长令。
 
 ## [0.2.3] - 2026-09-09
 
@@ -382,3 +379,28 @@
 
 - **codex 实机受阻于 codex-cli 自身**（非本仓缺陷，证据链 README/DESIGN D12）：0.44 Windows 无法 spawn node 常驻 stdio MCP 服（八变体探测，capture 服 BOOT 恒不出现）；0.152+ 移除 `wire_api="chat"` 且 z.ai 网关无 Responses 面（404 实测）——换机或版本考古再战。
 - 大副 L2 澄清收敛降级为计划稿问答（舰长驳回意见即澄清通道）。
+
+## [0.1.0] - 2026-09-01
+
+### Added
+
+- **双席正典：可选舰队=大副+外勤双接通（V19.13，DESIGN D22，舰长令 2026-09-06）**——`bindableSeatIds` 判别式升级为 `adapter && staffReady`（绑定门 UI 同步：staffReady=false 落 absent 档，转正条件写在席卡 note）。**codex 大副转正**：`spawnHeadlessCodexStaff`（staff 简报 face=http + shim provider 五旗 + 模型串归一 provider/id→裸 id + `thread.started` 行钩捕获入 attach-map）+ **隔离 CODEX_HOME**（`codexHomeFor`：用户 ~/.codex 里 0.44 时代 chat-wire provider 会让 0.153 启动即硬拒——spawn 不读也不写用户 ~/.codex）；codex 外勤适配器同轮修正（face=http、STARDECK_HTTP/AGENT env 挂 agent 进程、撤死重注桥）。**dsh 大副放闸**（http 面，与 zcode 同构）、claude 大副补实弹。**gemini/qwen 降不可选**（外勤未实弹/半证+大副通道未建）。可选席名册：opencode/pi/codex/zcode/claude/dsh 六席。staffExecutorFor/fleet 测试随正典更新；三席 staff 相位实弹（STARDECK_LIVE_STAFF_EXECUTOR=claude/dsh/codex，codex 另起垫片+STARDECK_LIVE_CODEX_BIN 按席 bin 防全局逃生阀误伤主环）。
+
+- **独立纪项目主刀**：从 dsh-plugin-warroom 1:1 迁移内核 27 模块（账本 fold/规则状态机/workspace/prompts/schedule/fold-cache 及 44 测试文件 266 测），`tools.ts` 唯一改动=defineTool 换本地 shim（`src/tool.ts`，契约对齐：schema 编译+执行前校验+`invalid arguments:` 教学错误）。
+- **零宿主 daemon**（`src/daemon.ts` + `src/cli.ts` + bin）：dashboard 路由鸭子直挂 + war_* 工具注册表（24 件）+ `/warroom/api/mcp/*` 调用端点 + 15s 巡检（失联回收/补征召）+ 板 UI 静态服务 + 优雅关停。默认 `http://127.0.0.1:3970`，配置走 `~/.stardeck/config.json` 与 `STARDECK_*` env。
+- **执行者适配层**（`src/executor.ts`）：ExecutorAdapter 接口 + opencode 适配器（cwd 框定+征召令简报+项目级 MCP 注入）；进程即生命，重启由巡检回收。
+- **MCP 桥**（`src/mcp-bridge.mjs`）：stdio JSON-RPC，外部 agent 经它调 war_*（身份 STARDECK_AGENT 透传，attemptId 即 capability）。
+- **板 UI 独立挂载**（`src/client-standalone.tsx`）：warView 整页（三列局势墙/调度坞/聚焦页/皮肤/星域），宿主服务面全降级；esbuild 三产物构建（`pnpm build`）。
+- **验证体系**：`pnpm verify` 三段式（tests + build + needle，含**零宿主引用**负针脚）+ `pnpm live` 实弹门（真 opencode/GLM 外勤全链 10 断言）+ 提示词快照门（WARROOM_UPDATE_SNAPSHOTS）。
+- **交接件**：README（产品定位/边界宪法/环流）、AGENTS.md（迭代指引）、HANDOFF.md（会话切换快照）、DESIGN.md（决策录 D1-D8）。
+
+### 证据
+
+- 实弹门 10/10 PASS：`.goal/evidence/live/REPORT.md`（真 opencode 外勤 claim→执行→KillCredit 机械全绿→人工验收→收官，零宿主）。
+- 板 UI 目检：`.goal/evidence/ui-board.png`（全渲染零 pageerror）。
+- 可行性先行验证（R0 spike 9/9）证据留在上游仓 dsh-plugin-warroom `.goal/evidence/r0-spike/`。
+
+### 受限（v0.1 诚实降级面）
+
+- 深编制（war_deploy_unit）与中途投递（war_orders/war_comment 转达）未接线；定时命令可设置不自动派发（派发链需大副中继）；staff-goal 不适用。
+- 仓库未推 GitHub、未发 npm（待项目主发令）。

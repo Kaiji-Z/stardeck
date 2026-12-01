@@ -39,20 +39,23 @@ const INJECT_COPY_ZH: { injectLabel: string; injectOn: string; injectOff: string
 }
 
 export interface WarCopy {
-  head: { title: string; subActive: string; subIdle: string; /** 侧栏入口悬停 title 后缀（入典：随皮肤派生）。 */ entrySuffix: string
+  head: { title: string
     /** critique P2-5：独立形态右下舰队胶囊（此前硬编码中文绕过双语层）。 */
-    fleetPill: (executor: string) => string }
+    fleetPill: (executor: string) => string
+    /** 胶囊悬停 title（附回执一句；2026-12 入典——硬编码中文退役）。 */
+    fleetPillTitle: (note: string) => string
+    bindFail: (detail: string) => string
+    bindFailOffline: string }
   loading: { connecting: string; unreachable: (err: string) => string }
   /** 人类可读时长词（views relTime「N 分钟前」/收件箱等待「N 分钟」）——三皮肤同值，
    *  入典为「所有用户可见文案只从本模块取」契约的完整。 */
   time: { justNow: string; agoMins: (n: number) => string; agoHours: (n: number) => string; waitMins: (n: number) => string; waitHours: (n: number) => string; waitDays: (n: number) => string }
   zones: {
-    tasks: { title: string; note: string }
-    report: { title: string; note: string }
+    report: { title: string }
   }
   /** 底部命令调度条（V9.1：滚轮横移的「英雄位」坞，视觉与三列拉开）。 */
   /** V10 星域战场。 */
-  starfield: { aria: string; hqOn: string; hqOff: string; orbIdle: string; mapLegend: string; mapHintToast: string; mapHintDismiss: string; untraced: string; controls: string; ungrouped: string
+  starfield: { aria: string; hqOn: string; hqOff: string; orbIdle: string; mapLegend: string; mapHintToast: string; mapHintDismiss: string; untraced: string; ungrouped: string
     /** critique P1-2：星域空场指路 toast（编队在外而星球零注册时一次性示）。 */
     hqGuideToast: string
     /** critique 复检 P2：0 星球时的常驻水印（toast 会退场，水印不睡）。 */
@@ -86,7 +89,6 @@ export interface WarCopy {
     hqPickerBrowse: string
     hqPickerManualHint: string
     hqPickerManualDone: string
-    hqPickerLoadError: string
     hqPickerRegFail: string
     /** V14 战线头悬停 title 的战场标签前缀（军事「战场：」/trek 派生「星球：」）。 */
     frontBfLabel: string
@@ -116,7 +118,6 @@ export interface WarCopy {
     stPlanetFailed: string
     stPlanetIdle: string
     failSuffix: (n: number) => string
-    tacGarrison: (n: number) => string
     sqTag: string
     /** demo 编队缺省名（无 sourceLabel/verb 时）——序号编队名入典。 */
     sqFallbackName: (id: number) => string
@@ -135,7 +136,7 @@ export interface WarCopy {
   }
   /** V13 战线头（任务列分组/航迹语义）：代数与聚合态措辞。 */
   front: { genN: (n: number) => string; taskN: (n: number) => string; stateLive: string; stateWaiting: string; stateFailed: string; stateSettled: string; originChip: (bf: string | null, title: string) => string }
-  dispatch: { label: string; addTitle: string; viewMapHint: string; viewBackHint: string; segActive: string; segSettled: string; emptyHint: string }
+  dispatch: { label: string; addTitle: string; segActive: string; segSettled: string }
   /** V9.2 设置抽屉（岛 ⚙）：皮肤 / 图例 / 看板行为开关 / 连接状态。 */
   settings: {
     title: string
@@ -178,7 +179,6 @@ export interface WarCopy {
    *  任务卡哨兵徽标（四词典逐键对齐——copy-lang 锁完备性）。 */
   sources: {
     settingsSection: string
-    ghTitle: string
     enabled: string
     enabledHint: string
     repoLabel: string
@@ -211,7 +211,6 @@ export interface WarCopy {
     strengthExplicit: string
     strengthInferred: string
     inputsTitle: string
-    inputsEmpty: string
     inputsFrom: (author: string) => string
     watchdogBadge: string
   }
@@ -235,9 +234,6 @@ export interface WarCopy {
     /** critique P3：nextRunAt 缺失时的定时行（不露「· —」破折号）。 */
     scheduledHintPending: string
     noGrade: string
-    noBattle: string
-    battleLine: (n: number) => string
-    noReport: string
     evChecks: string
     evTests: (passed: number, failed: number) => string
   }
@@ -246,11 +242,9 @@ export interface WarCopy {
     /** critique P3：出发时刻缺失/解析失败时的兜底（不露「⏰ —」）。 */
     chipPending: string; cardTitlePending: string }
   columns: {
-    commands: { title: string; empty: string }
     tasks: { title: string; empty: string }
     live: { title: string; empty: string; resident: string; hint: string }
-    done: { title: string; empty: string }
-    failed: { title: string; empty: string }
+    done: { empty: string }
   }
   /** 命令全生命周期（阶段条 + 现势行——命令卡是追踪主角）。 */
   lifecycle: {
@@ -267,7 +261,6 @@ export interface WarCopy {
     attemptN: (n: number) => string
     chain: (done: number, total: number) => string
     cancelled: string
-    taskLabel: (id: string) => string
   }
   /** V7-① 等你发落收件箱（四类动作聚合 + 等待时长 aging）。 */
   inbox: {
@@ -294,7 +287,6 @@ export interface WarCopy {
   }
   /** V7-③ 族系追踪（悬停高亮 + 聚焦压暗）。 */
   trace: {
-    focus: string
     focusing: string
     exitFocus: string
     focusBtnTitle: string
@@ -323,20 +315,13 @@ export interface WarCopy {
   /** V7.1 审查整改：决策写操作失败的就地反馈（静默失败击穿信任）。 */
   actions: { failToast: (what: string) => string; jumpMissHint: string }
   /** V7.1 审查整改：板面图例——符号文法不再靠悬停自学（双皮肤各说各话）。 */
-  colActions: { attachLabel: string; attachTitle: string; newTitle: string }
   taskStatus: Record<BoardTask['status'], string>
   /** 分区信号灯（地图角标「！/？」与提示语）。 */
   statusMark: { published: { mark: string; title: string }; reported: { mark: string; title: string } }
-  /** 日常悬赏徽章与提示。 */
-  cron: { badge: (cron: string, when: string) => string; title: (nextRun: string | null) => string }
-  wsChip: (path: string) => string
-  depLock: { prefix: string; list: (ids: string[]) => string }
   qualityTitle: string
   commandStatus: Record<BoardCommand['status'], { label: string; hint?: string }>
   outcome: Record<'live' | NonNullable<BoardAttempt['outcome']>, { label: string }>
-  days: { today: string; yesterday: string; earlier: string }
   taskCard: {
-    highPriority: string
     attemptN: (n: number) => string
     attemptNTitle: string
     taskIdTitle: string
@@ -391,6 +376,8 @@ export interface WarCopy {
    *  的子详情（命令下达配置/最终计划/战报结论）文案、底部两颗会话跳钮。 */
   focusPage: {
     configTitle: string
+    /** md 结构化块标记悬停教学（2026-12 入典）。 */
+    mdTokenTitle: string
     /** 聚焦页弹窗 aria 前缀。 */
     layerAria: (title: string) => string
     /** KillCredit 证据块测试行（含「退出码」字面——verify 针脚锚）。 */
@@ -474,7 +461,6 @@ export interface WarCopy {
     answerTitle: string
     /** D23 澄清协议面板（2026-09-08）：问题列表/问答史/任务书五项卡。 */
     clarifyRound: (n: number) => string
-    clarifyHistory: string
     clarifyCaptain: string
     clarifyAnswered: string
     /** V21.4 选择题式：点选选项后的拼装提示。 */
@@ -585,6 +571,10 @@ export interface WarCopy {
     cardTitle: (sessionId: string) => string
     /** 外部卡点击在独立形态的降级提示（宿主会话面缺位）。 */
     externalJumpNote: string
+    /** 跳转失败 action note（2026-12 入典）。 */
+    enterFail: (detail: string) => string
+    enterFailOffline: string
+    unknown: string
   }
   session: {
     attemptN: (n: number) => string
@@ -640,7 +630,6 @@ export interface WarCopy {
     irreversible: string
     confirmOk: string
     cancel: string
-    done: (n: number) => string
     badge: string
   }
   /** P0-3 撤令行（received/talking 可撤；approved 出任务的走任务链收官，不设闸）。 */
@@ -707,7 +696,6 @@ export interface WarCopy {
     /** D32 打字机：在途回话的 meta 标签。 */
     liveTyping: string
     /** D36 思考流折叠区标签。 */
-    liveThinking: string
     /** B5 断网 banner（常驻至恢复）。 */
     offlineBanner: string
     /** B4 头部状态行。 */
@@ -741,9 +729,6 @@ export interface WarCopy {
     getKeyLink: string
     providerCustom: string
     modelSettingsBtn: string
-    modelFlash: string
-    modelFull: string
-    modelCustom: string
     baseUrlLabel: string
     keyLabel: string
     keyPh: string
@@ -760,15 +745,10 @@ export interface WarCopy {
     /** 发送后等待期常驻指示（代理舰长在途）。 */
     processing: string
     /** 键盘加速器可见暗示（聊天头）。 */
-    kbdHint: string
     retryBtn: string
     actionBusy: string
     actionFail: string
     /** 三态视图切换（壳层药丸：聊天全屏/分屏旁观/看板全屏）。 */
-    viewChat: string
-    viewSplit: string
-    viewBoard: string
-    settings: string
     /** D27 代理舰长席：降级态（proxy 旗 OFF——输入停用）与定夺授权钮。 */
     proxyAway: string
     authSection: string
@@ -805,6 +785,9 @@ export interface WarCopy {
     dockExpand: string
     /** D38.2 批判复评（双席同扣分点）：键位总览弹层——聚合浮窗真键位。 */
     keysTitle: string
+    kbdTabTitle: string
+    kbdDblClick: string
+    kbdEnterTitle: string
     keysSend: string
     keysEsc: string
     keysCard: string
@@ -825,7 +808,6 @@ export interface WarCopy {
     /** D38 批判 P1：停止钮点了但无在途 loop 轮（CLI 席/kick 未开跑）的诚实回执。 */
     stopIdleNote: string
     /** D37 消息 meta 行（模型·思考档·耗时·tokens，随终答入账的回合事实）。 */
-    metaLine: (model: string, effort: string, sec: string, tokens: string) => string
     /** D37 思考流折叠区标题（带字数）。 */
     thinkingChars: (n: number) => string
   }
@@ -835,10 +817,10 @@ export interface WarCopy {
 export const warCopy: WarCopy = {
   head: {
     title: '作战室',
-    subActive: '命令 → 任务 → 作战 → 结果 · 左区指挥 · 右区战场',
-    subIdle: '退役中（/war 启用）',
-    entrySuffix: '战略任务栏（跨工作区）',
     fleetPill: executor => `军队 · ${executor} ⇄`,
+    fleetPillTitle: note => `切换舰队（只影响后续征召）${note !== '' ? `\n${note}` : ''}`,
+    bindFail: detail => `舰队绑定失败：${detail}——可返回甲板继续用当前舰队，或重试。`,
+    bindFailOffline: '舰队绑定失败：舰桥失联（daemon 不在？）——可返回甲板，或起服后重试。',
   },
   loading: {
     connecting: '连接作战室…',
@@ -853,10 +835,9 @@ export const warCopy: WarCopy = {
     waitDays: n => `${n} 天`,
   },
   zones: {
-    tasks: { title: '任务', note: '等·指挥官 · 进行 · 待翻阅——未终局任务' },
-    report: { title: '战报', note: '收官与折戟 · 点卡回源命令' },
+    report: { title: '战报' },
   },
-  dispatch: { emptyHint: '空板——回舰桥频道说一句话，或按 n 下令', label: '命令调度条（滚轮横移）', addTitle: '下达新命令（定时可选）· 快捷键 n', viewMapHint: '切到战区——每片战场一颗星，战线环串起世代', viewBackHint: '回列表视图（三列局势墙）', segActive: '进行中', segSettled: '已收官' },
+  dispatch: { label: '命令调度条（滚轮横移）', addTitle: '下达新命令（定时可选）· 快捷键 n', segActive: '进行中', segSettled: '已收官' },
   pipeHint: '悬停命令卡可显示族系管线——链色即战线色',
   cmdTabsArchivedEmpty: '归档后命令落在这里。归档入口在命令聚焦页——全线终局后可归档',
   commandBand: {
@@ -875,9 +856,6 @@ export const warCopy: WarCopy = {
     scheduledHint: time => `定时下达 · ${time} 到点自动出发（此前不转达参谋）`,
     scheduledHintPending: '定时下达 · 出发时刻待定（到点前不转达参谋）',
     noGrade: '尚未分诊',
-    noBattle: '等指挥官领取',
-    battleLine: n => `${n} 次作战`,
-    noReport: '尚无战报',
     evChecks: '项验收通过',
     evTests: (passed, failed) => `测试 ${passed} 过/${failed} 折戟`,
   },
@@ -916,7 +894,6 @@ export const warCopy: WarCopy = {
   },
   sources: {
     settingsSection: '事件源',
-    ghTitle: 'GitHub 源（PAT 轮询）',
     enabled: '监听 GitHub',
     enabledHint: '开着才轮询 issues/PR/评论；首跑以当下为基线，只收新事件',
     repoLabel: '仓库（owner/name）',
@@ -949,7 +926,6 @@ export const warCopy: WarCopy = {
     strengthExplicit: '名单内显式请求',
     strengthInferred: '推断候选',
     inputsTitle: '外部进件',
-    inputsEmpty: '来源线程暂无新进件',
     inputsFrom: (author: string) => `@${author}`,
     watchdogBadge: '疑似卡住',
   },
@@ -960,11 +936,9 @@ export const warCopy: WarCopy = {
     cardTitlePending: '定时命令：出发时刻待定（到点前不会转达参谋）',
   },
   columns: {
-    commands: { title: '命令', empty: '点 + 下达第一道命令' },
     tasks: { title: '任务', empty: '等参谋发布第一张悬赏' },
     live: { title: '作战中', empty: '下达命令后，指挥官的作战会话会出现在这里', resident: ' · 常驻', hint: '指挥官的作战会话在此直播；从外部挂载进来的会话也驻留此列（即「常驻」）' },
-    done: { title: '已完成', empty: '战报栏还空着——收官与折戟都会落在这里' },
-    failed: { title: '已失败', empty: '暂无失败会话' },
+    done: { empty: '战报栏还空着——收官与折戟都会落在这里' },
   },
   lifecycle: {
     stages: { command: '命令', task: '任务', battle: '执行', report: '战报' },
@@ -978,7 +952,6 @@ export const warCopy: WarCopy = {
     attemptN: n => `第 ${n} 次尝试`,
     chain: (done, total) => `任务链 ${done}/${total}`,
     cancelled: '已取消',
-    taskLabel: id => `任务 ${id}`,
   },
   inbox: {
     title: '等你发落',
@@ -1002,7 +975,6 @@ export const warCopy: WarCopy = {
     pending: (n: number) => `等你发落 ${n}`,
   },
   trace: {
-    focus: '聚焦',
     focusing: '聚焦中：',
     exitFocus: '退出聚焦',
     focusBtnTitle: '只亮这条命令的族系（它的任务与作战会话），其余压暗；Esc 退出',
@@ -1029,7 +1001,6 @@ export const warCopy: WarCopy = {
     quotaPaused: '配额恢复中——已暂停，恢复后原会话续作（不重派）',
   },
   actions: { failToast: what => `${what}没生效——服务端没接住（可能状态已变），稍候刷新再试`, jumpMissHint: '会话未跳转——该会话不在宿主目录里，请到工作区会话列表打开一次后再跳' },
-  colActions: { attachLabel: '⌁ 挂载', attachTitle: '挂载一个外部会话上战场', newTitle: '新建命令' },
   taskStatus: {
     published: '等·指挥官领取',
     in_progress: '进行中',
@@ -1042,12 +1013,6 @@ export const warCopy: WarCopy = {
     published: { mark: '！', title: '新悬赏，等待指挥官领取' },
     reported: { mark: '？', title: '战报已呈递，等舰长翻阅收案' },
   },
-  cron: {
-    badge: (cron, when) => `⏳ 日常 ${cron}${when !== '' ? ` · 下次 ${when}` : ''}`,
-    title: nextRun => `日常悬赏，错过不补跑${nextRun !== null ? `；下次 ${nextRun}` : ''}`,
-  },
-  wsChip: path => `工作区 ${path}`,
-  depLock: { prefix: '🔒 前置未解锁：', list: ids => ids.join('、') },
   qualityTitle: '悬赏品质（复杂度分档）',
   commandStatus: {
     draft: { label: '已下达', hint: '参谋接收中（约 15 秒内）' },
@@ -1062,9 +1027,7 @@ export const warCopy: WarCopy = {
     succeeded: { label: '打赢了' },
     failed: { label: '失败' },
   },
-  days: { today: '今天', yesterday: '昨天', earlier: '更早' },
   taskCard: {
-    highPriority: '高优先',
     attemptN: n => `第 ${n} 次尝试`,
     attemptNTitle: '含自动重派的尝试次数',
     taskIdTitle: '任务单 ID（溯源用）',
@@ -1105,7 +1068,6 @@ export const warCopy: WarCopy = {
     mapHintDismiss: '忽略',
     hqGuideToast: '🪐 编队已出动，但战区还没有战场——注册工作区给它们一个落位（点此注册）',
     emptyWatermark: '战区还是空的——点击 HQ 注册工作区为战场',
-    controls: '左键拖拽平移 · 中键旋转 · 滚轮缩放 · 双击或 R 复位 · 悬停光点点亮战线',
     untraced: '未溯源执行',
     ungrouped: '未分组',
     hqName: 'HEADQUARTERS',
@@ -1134,7 +1096,6 @@ export const warCopy: WarCopy = {
     hqPickerBrowse: '浏览…',
     hqPickerManualHint: '点「浏览」在资源管理器选文件夹——对话框里可在任意位置「新建文件夹」当新战场；或直接输入已有路径。注册后即入战区，下达命令时可在战场行选它为执行战场。',
     hqPickerManualDone: '✓ 已注册入战区',
-    hqPickerLoadError: '宿主工作区清单暂不可用',
     hqPickerRegFail: '注册没生效——稍候重试',
     frontBfLabel: '战场：',
     wzLogSortie: (who, target) => `${who}出击 ▸ ${target}`,
@@ -1157,7 +1118,6 @@ export const warCopy: WarCopy = {
     stPlanetFailed: '有折戟',
     stPlanetIdle: '未开战',
     failSuffix: n => ` ·${n}折戟`,
-    tacGarrison: n => `凯旋 ${n}`,
     sqTag: '执行编队',
     sqFallbackName: id => `第 ${id} 突击编队`,
     targetLabel: '目标战场',
@@ -1190,6 +1150,7 @@ export const warCopy: WarCopy = {
   },
   focusPage: {
     configTitle: '命令下达配置',
+    mdTokenTitle: '结构化块标记——系统据此收割执行',
     layerAria: title => `命令 ${title}`,
     evidenceTests: (cmd, code, passed, failed) => `⚙ ${cmd} → 退出码 ${code}（${passed} 过/${failed} 折戟）`,
     configTiming: '发布时机',
@@ -1259,7 +1220,6 @@ export const warCopy: WarCopy = {
     answerFail: '答复失败：',
     answerTitle: '经 pi RPC 续跑把答复送进参谋会话（受理即回执；只支持 pi 席）',
     clarifyRound: n => `参谋第 ${n} 轮提问（等你答复）`,
-    clarifyHistory: '澄清问答史',
     clarifyCaptain: '舰长答复',
     clarifyAnswered: '答复已入账——参谋正带答复开新一轮定案',
     clarifyPickNote: '点选即记入答复（编号+字母）——可继续点选或自由补充，送达即办',
@@ -1353,20 +1313,15 @@ export const warCopy: WarCopy = {
     kbdHint: 'n 新建命令 · Ctrl+Enter 提交 · Esc 关闭（草稿自动保留）',
   },
   attach: {
-    title: '挂载会话',
-    sub: '把一个已存在的会话号挂上战场，作为「外部」卡管理（只读 + 跳转，不影响会话本身）。',
-    sessionIdPlaceholder: '会话号（sessionId）',
-    notePlaceholder: '备注（可选，一句话：这个 thread 在干什么）',
-    cancel: '取消',
-    busy: '挂载中…',
-    submit: '挂载',
-    failFallback: '挂载失败，请重试。',
     badge: '外部',
     noNote: '（未备注的外部会话）',
     detach: '摘除',
     detachTitle: '从战场摘除这张外部卡（不影响会话本身）',
     cardTitle: sessionId => `外部挂载的会话 ${sessionId}——点击进入该会话窗口`,
     externalJumpNote: '外部会话回看走宿主会话面——独立形态请从任务/命令卡进会话历史弹窗。',
+    enterFail: detail => `进入会话失败：${detail}`,
+    enterFailOffline: '进入会话失败：舰桥失联',
+    unknown: '未知',
   },
   session: {
     attemptN: n => `第 ${n} 次`,
@@ -1374,14 +1329,11 @@ export const warCopy: WarCopy = {
     failReason: e => `败因：${e}`,
     attemptFailedNeutral: '该次尝试失败——进复盘看全程',
     seatTitle: seat => `由 ${seat} 舰队执行（征召时上账）`,
-    historyFilterOnly: '只看本命令',
-    historyFilterAll: '显示全部——本轮含其他命令的块',
     waitingReport: '证据已核验，等舰长翻阅收官',
     cardTitle: sessionId => `指挥官会话 ${sessionId}——点击查看作战详情`,
   },
   detail: {
     reportPrefix: ts => `【汇报 · ${ts}】`,
-    lineageLabel: '源自命令',
     lineageJumpTitle: id => `源自命令 ${id}——点击追踪全生命周期`,
   },
   island: {
@@ -1422,7 +1374,6 @@ export const warCopy: WarCopy = {
     irreversible: '不可逆：相关会话将从侧栏隐藏（日志保留），板面移入已归档。',
     confirmOk: '确认归档',
     cancel: '取消',
-    done: n => `已归档（${n} 个会话入档）`,
     badge: '已归档',
   },
   abandon: {
@@ -1484,7 +1435,6 @@ export const warCopy: WarCopy = {
     chosenLabel: '已选：',
     clarifyNotePh: '补充说明（可选——Enter 发送 · Shift+Enter 换行）',
     liveTyping: '正在输入…',
-    liveThinking: '思考过程',
     offlineBanner: '舰桥失联——正在自动重试',
     statusOn: '代理舰长在线',
     statusOff: '代理舰长离役（降级）',
@@ -1508,9 +1458,6 @@ export const warCopy: WarCopy = {
     getKeyLink: '获取密钥 ↗',
     providerCustom: '自定义',
     modelSettingsBtn: '模型设置…',
-    modelFlash: 'glm-5.3-flash（省 token）',
-    modelFull: 'glm-5.3（全量）',
-    modelCustom: '自定义 id',
     baseUrlLabel: 'API 基址（OpenAI 兼容）',
     keyLabel: 'API key（只存本机 config.json，不进仓库不进日志）',
     keyPh: '粘贴 key（sk-…）',
@@ -1525,14 +1472,9 @@ export const warCopy: WarCopy = {
     saveBtn: '保存',
     savedNote: '已保存（即时生效）',
     processing: '代理舰长处理中…',
-    kbdHint: 'Alt+1/2/3 切视图 · Ctrl+Enter 发送',
     retryBtn: '下重试令',
     actionBusy: '处理中…',
     actionFail: '操作失败——稍后重试或进看板处置。',
-    viewChat: '聊天',
-    viewSplit: '分屏',
-    viewBoard: '看板',
-    settings: '设置',
     proxyAway: '代理舰长未在役（STARDECK_PROXY=0）——战报与决策卡照常，输入停用。',
     authSection: '定夺授权',
     authGrant: '授权代定夺',
@@ -1560,6 +1502,9 @@ export const warCopy: WarCopy = {
     keysEsc: '关最上层（弹窗→浮窗），焦点回球',
     keysCard: '决策卡动作——先 Tab 聚焦再回车',
     keysBall: '双击悬浮球复位球位',
+    kbdTabTitle: 'Tab 聚焦后回车触发',
+    kbdDblClick: '双击',
+    kbdEnterTitle: 'Enter 直发 · Shift+Enter 换行',
     ctxTeaching: '教学骨架',
     ctxHistory: '对话历史',
     ctxLedger: '账本切片',
@@ -1569,7 +1514,6 @@ export const warCopy: WarCopy = {
     stopBtn: '停止',
     stoppedNote: '已请求停止本轮应答（在途内容丢弃）。',
     stopIdleNote: '本轮无在途应答可停——参谋哨位下一轮接管。',
-    metaLine: (model: string, effort: string, sec: string, tokens: string) => `${model} · ${effort} · ${sec}s · ${tokens}`,
     thinkingChars: (n: number) => `思考过程 · ${n} 字`,
   },
 }
@@ -1581,10 +1525,10 @@ export const warCopy: WarCopy = {
 export const plainCopy: WarCopy = {
   head: {
     title: '工作台',
-    subActive: '命令 → 任务 → 执行 → 结果 · 左区下达 · 右区看结果',
-    subIdle: '未启用（/war 启用）',
-    entrySuffix: '跨工作区看板',
     fleetPill: executor => `CLI · ${executor} ⇄`,
+    fleetPillTitle: note => `切换舰队（只影响后续征召）${note !== '' ? `\n${note}` : ''}`,
+    bindFail: detail => `舰队绑定失败：${detail}——可返回列表继续用当前舰队，或重试。`,
+    bindFailOffline: '舰队绑定失败：舰桥失联（daemon 不在？）——可返回列表，或起服后重试。',
   },
   loading: {
     connecting: '连接看板…',
@@ -1599,10 +1543,9 @@ export const plainCopy: WarCopy = {
     waitDays: n => `${n} 天`,
   },
   zones: {
-    tasks: { title: '任务', note: '未完成的任务' },
-    report: { title: '结果', note: '完成与失败 · 点卡回源命令' },
+    report: { title: '结果' },
   },
-  dispatch: { emptyHint: '空板——回聊天频道说一句话，或按 n 下令', label: '命令调度条（滚轮横移）', addTitle: '下新命令（可定时）· 快捷键 n', viewMapHint: '切到项目全景图', viewBackHint: '回列表视图', segActive: '进行中', segSettled: '已完成' },
+  dispatch: { label: '命令调度条（滚轮横移）', addTitle: '下新命令（可定时）· 快捷键 n', segActive: '进行中', segSettled: '已完成' },
   pipeHint: '悬停事项卡可显示同线连线——颜色即同一条线',
   cmdTabsArchivedEmpty: '归档后的事项落在这里。归档入口在事项聚焦页——全部结束后可归档',
   commandBand: {
@@ -1621,9 +1564,6 @@ export const plainCopy: WarCopy = {
     scheduledHint: time => `定时 · ${time} 自动开始（到点前不转给规划 Agent）`,
     scheduledHintPending: '定时 · 出发时刻待定（到点前不转给规划 Agent）',
     noGrade: '还没分诊',
-    noBattle: '等人接手',
-    battleLine: n => `执行 ${n} 次`,
-    noReport: '还没有结果',
     evChecks: '项验收通过',
     evTests: (passed, failed) => `测试 ${passed} 过/${failed} 失败`,
   },
@@ -1662,7 +1602,6 @@ export const plainCopy: WarCopy = {
   },
   sources: {
     settingsSection: '事件源',
-    ghTitle: 'GitHub 源（PAT 轮询）',
     enabled: '监听 GitHub',
     enabledHint: '开着才轮询 issues/PR/评论；首跑以当下为基线，只收新事件',
     repoLabel: '仓库（owner/name）',
@@ -1695,7 +1634,6 @@ export const plainCopy: WarCopy = {
     strengthExplicit: '名单内显式请求',
     strengthInferred: '推断候选',
     inputsTitle: '外部进件',
-    inputsEmpty: '来源线程暂无新进件',
     inputsFrom: (author: string) => `@${author}`,
     watchdogBadge: '疑似卡住',
   },
@@ -1706,11 +1644,9 @@ export const plainCopy: WarCopy = {
     cardTitlePending: '定时命令：出发时刻待定（到点前不转给规划 Agent）',
   },
   columns: {
-    commands: { title: '命令', empty: '点 + 下达第一条命令' },
     tasks: { title: '任务', empty: '等规划 Agent 发布第一个任务' },
     live: { title: '执行中', empty: '下达命令后，执行会话会出现在这里', resident: ' · 常驻', hint: '正在跑的会话在这里直播；手动挂进来的外部会话也停在这列（即「常驻」）' },
-    done: { title: '已完成', empty: '这里还空着——完成和失败都会落在这里' },
-    failed: { title: '已失败', empty: '暂无失败会话' },
+    done: { empty: '这里还空着——完成和失败都会落在这里' },
   },
   lifecycle: {
     stages: { command: '下达', task: '任务', battle: '执行', report: '结果' },
@@ -1724,7 +1660,6 @@ export const plainCopy: WarCopy = {
     attemptN: n => `第 ${n} 次尝试`,
     chain: (done, total) => `任务组 ${done}/${total}`,
     cancelled: '已取消',
-    taskLabel: id => `任务 ${id}`,
   },
   inbox: {
     title: '待你处理',
@@ -1747,7 +1682,6 @@ export const plainCopy: WarCopy = {
     pending: (n: number) => `待处理 ${n}`,
   },
   trace: {
-    focus: '只看这条',
     focusing: '单看：',
     exitFocus: '退出',
     focusBtnTitle: '只显示这条命令相关的任务与会话，其余变淡；Esc 退出',
@@ -1774,7 +1708,6 @@ export const plainCopy: WarCopy = {
     quotaPaused: '额度恢复中——已暂停，恢复后原任务继续（不重新开始）',
   },
   actions: { failToast: what => `${what}没有生效——服务器拒绝了（可能状态已变），稍后刷新重试`, jumpMissHint: '会话未跳转——该会话不在宿主目录里，请到工作区会话列表打开一次后再跳' },
-  colActions: { attachLabel: '⌁ 挂载', attachTitle: '把一个外部会话挂上看板', newTitle: '新建命令' },
   taskStatus: {
     published: '等·执行 Agent 领取',
     in_progress: '执行中',
@@ -1787,12 +1720,6 @@ export const plainCopy: WarCopy = {
     published: { mark: '！', title: '新任务，等待领取' },
     reported: { mark: '？', title: '汇报已提交，等待验收' },
   },
-  cron: {
-    badge: (cron, when) => `⏳ 周期 ${cron}${when !== '' ? ` · 下次 ${when}` : ''}`,
-    title: nextRun => `周期任务，错过不补跑${nextRun !== null ? `；下次 ${nextRun}` : ''}`,
-  },
-  wsChip: path => `目录 ${path}`,
-  depLock: { prefix: '⏳ 前置未完成：', list: ids => ids.join('、') },
   qualityTitle: '复杂度分级',
   commandStatus: {
     draft: { label: '已下达', hint: '规划 Agent 接收中（约 15 秒内）' },
@@ -1807,9 +1734,7 @@ export const plainCopy: WarCopy = {
     succeeded: { label: '已完成' },
     failed: { label: '失败' },
   },
-  days: { today: '今天', yesterday: '昨天', earlier: '更早' },
   taskCard: {
-    highPriority: '高优先',
     attemptN: n => `第 ${n} 次尝试`,
     attemptNTitle: '含自动重派的尝试次数',
     taskIdTitle: '任务编号（溯源用）',
@@ -1850,7 +1775,6 @@ export const plainCopy: WarCopy = {
     mapHintDismiss: '忽略',
     hqGuideToast: '🪐 有任务在外面跑，但全景图上还没有星球——添加工作区给它们一个位置（点此添加）',
     emptyWatermark: '全景图还是空的——点击 HQ 添加工作区',
-    controls: '左键拖动平移 · 中键转视角 · 滚轮缩放 · 双击或 R 回正 · 悬停亮点查看关联',
     untraced: '还没关联命令',
     ungrouped: '杂项',
     hqName: 'HEADQUARTERS',
@@ -1879,7 +1803,6 @@ export const plainCopy: WarCopy = {
     hqPickerBrowse: '浏览…',
     hqPickerManualHint: '点「浏览」在资源管理器选文件夹——对话框里可在任意位置「新建文件夹」；或直接输入已有路径。添加后进入看板地图，下命令时可选它作为执行项目。',
     hqPickerManualDone: '✓ 已添加',
-    hqPickerLoadError: '工作区清单暂不可用',
     hqPickerRegFail: '添加没生效——稍候重试',
     frontBfLabel: '项目：',
     wzLogSortie: (who, target) => `${who}出发 ▸ ${target}`,
@@ -1902,7 +1825,6 @@ export const plainCopy: WarCopy = {
     stPlanetFailed: '有失败',
     stPlanetIdle: '空闲',
     failSuffix: n => ` ·${n}失败`,
-    tacGarrison: n => `完成 ${n}`,
     sqTag: '干员',
     sqFallbackName: id => `任务组 ${id}`,
     targetLabel: '目标项目',
@@ -1935,6 +1857,7 @@ export const plainCopy: WarCopy = {
   },
   focusPage: {
     configTitle: '命令下达配置',
+    mdTokenTitle: '结构化块标记——系统据此收割执行',
     layerAria: title => `命令 ${title}`,
     evidenceTests: (cmd, code, passed, failed) => `⚙ ${cmd} → 退出码 ${code}（${passed} 过/${failed} 失败）`,
     configTiming: '开始时间',
@@ -2004,7 +1927,6 @@ export const plainCopy: WarCopy = {
     answerFail: '答复失败：',
     answerTitle: '经 pi RPC 续跑把答复送进规划 Agent会话（受理即回执；只支持 pi 席）',
     clarifyRound: n => `规划 Agent第 ${n} 轮提问（等你答复）`,
-    clarifyHistory: '澄清问答史',
     clarifyCaptain: '舰长答复',
     clarifyAnswered: '答复已入账——规划 Agent正带答复开新一轮定案',
     clarifyPickNote: '点选即记入答复（编号+字母）——可继续点选或自由补充，送达即办',
@@ -2098,20 +2020,15 @@ export const plainCopy: WarCopy = {
     kbdHint: 'n 新建命令 · Ctrl+Enter 提交 · Esc 关闭（草稿自动保留）',
   },
   attach: {
-    title: '挂载会话',
-    sub: '把一个已存在的会话号挂上看板，作为「外部」卡管理（只读 + 跳转，不影响会话本身）。',
-    sessionIdPlaceholder: '会话号（sessionId）',
-    notePlaceholder: '备注（可选，一句话：这个会话在干什么）',
-    cancel: '取消',
-    busy: '挂载中…',
-    submit: '挂载',
-    failFallback: '挂载失败，请重试。',
     badge: '外部',
     noNote: '（未备注的外部会话）',
     detach: '摘除',
     detachTitle: '从看板摘除这张外部卡（不影响会话本身）',
     cardTitle: sessionId => `外部挂载的会话 ${sessionId}——点击进入该会话窗口`,
     externalJumpNote: '外部会话回看走宿主会话面——独立形态请从任务/命令卡进会话历史弹窗。',
+    enterFail: detail => `进入会话失败：${detail}`,
+    enterFailOffline: '进入会话失败：舰桥失联',
+    unknown: '未知',
   },
   session: {
     attemptN: n => `第 ${n} 次`,
@@ -2119,14 +2036,11 @@ export const plainCopy: WarCopy = {
     failReason: e => `失败原因：${e}`,
     attemptFailedNeutral: '该次没成——进复盘看全程',
     seatTitle: seat => `由 ${seat} 执行（派出时记录）`,
-    historyFilterOnly: '只看这条',
-    historyFilterAll: '显示全部——本轮还有别的命令',
     waitingReport: '证据已核验，等你验收',
     cardTitle: sessionId => `执行会话 ${sessionId}——点击查看详情`,
   },
   detail: {
     reportPrefix: ts => `【汇报 · ${ts}】`,
-    lineageLabel: '源自命令',
     lineageJumpTitle: id => `来源 ${id}——点击查看详情`,
   },
   island: {
@@ -2161,7 +2075,6 @@ export const plainCopy: WarCopy = {
     irreversible: '不可恢复：相关会话将从列表隐藏（记录保留），看板移入已归档。',
     confirmOk: '确认归档',
     cancel: '取消',
-    done: n => `已归档（${n} 个会话入档）`,
     badge: '已归档',
   },
   abandon: {
@@ -2223,7 +2136,6 @@ export const plainCopy: WarCopy = {
     chosenLabel: '已选：',
     clarifyNotePh: '补充说明（可选——Enter 发送 · Shift+Enter 换行）',
     liveTyping: '正在输入…',
-    liveThinking: '思考过程',
     offlineBanner: '舰桥失联——正在自动重试',
     statusOn: '代理舰长在线',
     statusOff: '代理舰长离役（降级）',
@@ -2247,9 +2159,6 @@ export const plainCopy: WarCopy = {
     getKeyLink: '获取密钥 ↗',
     providerCustom: '自定义',
     modelSettingsBtn: '模型设置…',
-    modelFlash: 'glm-5.3-flash（省 token）',
-    modelFull: 'glm-5.3（全量）',
-    modelCustom: '自定义 id',
     baseUrlLabel: 'API 基址（OpenAI 兼容）',
     keyLabel: 'API key（只存本机 config.json，不进仓库不进日志）',
     keyPh: '粘贴 key（sk-…）',
@@ -2264,14 +2173,9 @@ export const plainCopy: WarCopy = {
     saveBtn: '保存',
     savedNote: '已保存（即时生效）',
     processing: '代理管家处理中…',
-    kbdHint: 'Alt+1/2/3 切视图 · Ctrl+Enter 发送',
     retryBtn: '下重试单',
     actionBusy: '处理中…',
     actionFail: '操作失败——稍后重试或进看板处置。',
-    viewChat: '聊天',
-    viewSplit: '分屏',
-    viewBoard: '看板',
-    settings: '设置',
     proxyAway: '代理管家未在役（STARDECK_PROXY=0）——通知与待办卡照常，输入停用。',
     authSection: '定夺授权',
     authGrant: '授权代定夺',
@@ -2299,6 +2203,9 @@ export const plainCopy: WarCopy = {
     keysEsc: '关最上层（弹窗→浮窗），焦点回球',
     keysCard: '决策卡动作——先 Tab 聚焦再回车',
     keysBall: '双击悬浮球复位球位',
+    kbdTabTitle: 'Tab 聚焦后回车触发',
+    kbdDblClick: '双击',
+    kbdEnterTitle: 'Enter 直发 · Shift+Enter 换行',
     ctxTeaching: '教学骨架',
     ctxHistory: '对话历史',
     ctxLedger: '账本切片',
@@ -2308,7 +2215,6 @@ export const plainCopy: WarCopy = {
     stopBtn: '停止',
     stoppedNote: '已请求停止本轮应答（在途内容丢弃）。',
     stopIdleNote: '本轮无在途应答可停——规划 Agent哨位下一轮接管。',
-    metaLine: (model: string, effort: string, sec: string, tokens: string) => `${model} · ${effort} · ${sec}s · ${tokens}`,
     thinkingChars: (n: number) => `思考过程 · ${n} 字`,
   },
 }

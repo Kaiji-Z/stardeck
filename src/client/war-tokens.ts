@@ -120,14 +120,6 @@ export function readTacPalette(dark: boolean): WarTacPalette {
   return out as WarTacPalette
 }
 
-/** 读单枚语义令牌的解析值；环境不符给 null（调用方自行回退）。 */
-export function readWarToken(name: string): string | null {
-  const el = warRootEl()
-  if (el === null) return null
-  const v = getComputedStyle(el).getPropertyValue(name).trim()
-  return v === '' ? null : v
-}
-
 /** 速报日志语义色：按当前宿主主题解析（浅压深/深原亮），环境不符走回退。 */
 export function warLogKindColor(kind: WzLogKind): string {
   const el = warRootEl()
@@ -157,6 +149,19 @@ export function warLogColors(dark: boolean): Readonly<Record<WzLogKind, string>>
   return out
 }
 
+/** 速报六色组（按主题轴缓存——2026-12 性能刀）：WarView 渲染体此前逐 kind
+ * 调 warLogKindColor=每渲染 4 次 getComputedStyle。日志令牌只随明暗轴变
+ * （皮肤钩子只换措辞不换值——styles.ts 皮肤段无 --war-log-* 定义），键=dark
+ * 即完备；一次 getComputedStyle 取全组。 */
+let logGroupCache: { dark: boolean; colors: Readonly<Record<WzLogKind, string>> } | undefined
+export function warLogKindColors(): Readonly<Record<WzLogKind, string>> {
+  const dark = hostThemeIsDark()
+  if (logGroupCache !== undefined && logGroupCache.dark === dark) return logGroupCache.colors
+  const colors = warLogColors(dark)
+  logGroupCache = { dark, colors }
+  return colors
+}
+
 /** 链八相回退（与 styles.ts .war-chain-hue-N 令牌同值；哨兵双向锁死）——
  * V13 战线航迹的 3D 侧色源（CSS 读取优先，headless/主题错位走此回退）。 */
 export const CHAIN_HUE_FALLBACK: Readonly<Record<number, { readonly light: string; readonly dark: string }>> = {
@@ -166,22 +171,6 @@ export const CHAIN_HUE_FALLBACK: Readonly<Record<number, { readonly light: strin
   6: { light: '#3465b8', dark: '#8fb2f2' }, 7: { light: '#5d6b7a', dark: '#adc0d1' },
 }
 
-/** 战线链色（V13）：按槽位从 CSS --chain-hue（.war-chain-hue-N 类持有）解析。
- * 用探针元素读 computed（类选择器任意元素可挂）；环境不符走同值回退。 */
-export function readChainHue(slot: number): string {
-  const el = warRootEl()
-  if (el !== null && typeof document !== 'undefined') {
-    const probe = document.createElement('div')
-    probe.className = `war-chain-hue-${((slot % 8) + 8) % 8}`
-    probe.style.display = 'none'
-    el.appendChild(probe)
-    try {
-      const v = getComputedStyle(probe).getPropertyValue('--chain-hue').trim()
-      if (v !== '') return v
-    } finally {
-      el.removeChild(probe)
-    }
-  }
-  const fb = CHAIN_HUE_FALLBACK[((slot % 8) + 8) % 8]!
-  return hostThemeIsDark() ? fb.dark : fb.light
-}
+/** 战线链色的 TS 侧读取面已退役（2026-12 审计轮：生产零消费——管线/航迹
+ * 消费的是 CSS 侧 .war-chain-hue-N 类本身）；CHAIN_HUE_FALLBACK 保留作
+ * 哨兵值副本（与 CSS 双向锁死的回退基线）。 */

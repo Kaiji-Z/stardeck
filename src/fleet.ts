@@ -82,7 +82,7 @@ function defaultVersionProbe(bin: string): string | false {
     // 裸名（PATH 上的命令）——shell 解析 PATHEXT，找不到=干净失败无关联风险。
   } else if (ext === 'js' || ext === 'mjs' || ext === 'cjs') {
     try {
-      const r = spawnSync(process.execPath, [bin, '--version'], { timeout: 15_000, windowsHide: true })
+      const r = spawnSync(process.execPath, [bin, '--version'], { timeout: 5_000, windowsHide: true })
       if (r.status !== 0) return false
       return String(r.stdout ?? '')
     } catch {
@@ -92,7 +92,7 @@ function defaultVersionProbe(bin: string): string | false {
     return false
   }
   try {
-    const r = spawnSync(bin, ['--version'], { timeout: 15_000, windowsHide: true, shell: process.platform === 'win32' })
+    const r = spawnSync(bin, ['--version'], { timeout: 5_000, windowsHide: true, shell: process.platform === 'win32' })
     if (r.status !== 0) return false
     return String(r.stdout ?? '')
   } catch {
@@ -134,6 +134,27 @@ export function probeFleet(executorBinOverride = '', probe: VersionProbe = defau
 /** 舰队 id 合法性（POST /fleet 校验用）。 */
 export function fleetSeatIds(): string[] {
   return SEATS.map(s => s.id)
+}
+
+// ═══ TTL 探测缓存（2026-12 性能刀）═══
+// 十二席 --version 是串行 spawnSync（各 5s 封顶）跑在 GET /fleet 里——装了几支
+// CLI 时设抽屉一开整个 daemon 冻结数秒。缓存 60s（key=全局入口覆盖——换覆盖
+// 即换 bin 面）；「重新探测」钮走 ?refresh=1 绕缓存。注入探针（测试）恒真探
+// 不走缓存——确定性优先。
+const FLEET_CACHE_TTL_MS = 60_000
+let fleetCache: { at: number; override: string; seats: FleetSeatInfo[] } | undefined
+
+export function probeFleetCached(executorBinOverride = ''): FleetSeatInfo[] {
+  const now = Date.now()
+  if (fleetCache !== undefined && fleetCache.override === executorBinOverride && now - fleetCache.at < FLEET_CACHE_TTL_MS) return fleetCache.seats
+  const seats = probeFleet(executorBinOverride)
+  fleetCache = { at: now, override: executorBinOverride, seats }
+  return seats
+}
+
+/** 缓存失效（显式重探面/测试用；正常面靠 TTL 自过期）。 */
+export function probeFleetCacheClear(): void {
+  fleetCache = undefined
 }
 
 /** 可绑定席位（V19.13 双席正典的硬校验面：适配器已实装 **且** 大副+外勤双

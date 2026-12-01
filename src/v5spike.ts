@@ -13,8 +13,15 @@
  * 本模块只做结构切片与探针编排，不 import 宿主类型；探针永不抛
  * （每步捕错成字符串），dashboard 路由原样回显。
  */
-import type { SessionsApiFace } from './relay.ts'
 import { usableGoals, type GoalsFace } from './goals.ts'
+
+/** 宿主 apiProxy sessions 域的结构切片（原 relay.ts 载体——relay/wake/quota
+ * 宿主遗物 2026-12 退役后此处内联自持，考古件不再跨模块引用）。 */
+export interface SessionsApiFace {
+  create(request: { rpcId: string; payload: { workspaceId?: string; cwd?: string } }): Promise<{ result: { ok: true; value: { sessionId: string } } | { ok: false; error: { code: string; message: string } } }>
+  rename(request: { rpcId: string; payload: { sessionId: string; title: string } }): Promise<{ result: { ok: true; value: unknown } | { ok: false; error: { code: string; message: string } } }>
+  prompt(request: { rpcId: string; payload: { sessionId: string; mode: 'queue'; content: Array<{ type: 'text'; text: string }> } }): Promise<{ result: { ok: true; value: unknown } | { ok: false; error: { code: string; message: string } } }>
+}
 
 export type { GoalsFace } from './goals.ts'
 export { usableGoals } from './goals.ts'

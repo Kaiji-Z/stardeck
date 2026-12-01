@@ -19,7 +19,7 @@
 
 import { join } from 'node:path'
 import { appendJsonl, appendJsonlBatch } from './jsonl.ts'
-import { readJsonlCached } from './fold-cache.ts'
+import { readJsonlCached, foldMemo } from './fold-cache.ts'
 import { loadDirectives, readDirectiveEvents } from './directives.ts'
 import { listCampaignIds, loadCampaign } from './events.ts'
 
@@ -107,9 +107,12 @@ export function foldBridge(events: ReadonlyArray<BridgeEvent>): BridgeMessage[] 
   return out
 }
 
-/** Load the channel's message stream from disk (read + fold). */
+/** Load the channel's message stream from disk (read + fold).
+ * 2026-12 性能刀：fold 结果按冻结事件数组身份跨调用记忆（foldMemo）——
+ * bridge.jsonl 只增不减，静止期 15s tick/携史窗口重复 fold 变 O(1) 查表。 */
+const loadBridgeMessagesFold = foldMemo(foldBridge)
 export function loadBridgeMessages(stateDir: string): BridgeMessage[] {
-  return foldBridge(readBridgeEvents(stateDir))
+  return loadBridgeMessagesFold(readBridgeEvents(stateDir))
 }
 
 /**

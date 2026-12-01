@@ -88,7 +88,16 @@ if (sh('pnpm', verifyArgs, process.platform === 'win32') !== 0) {
 // GATE 2 — bump + commit + tag (local only until the pushes land).
 pkg.version = next
 writeFileSync('package.json', `${JSON.stringify(pkg, null, 2)}\n`)
-if (sh('git', ['add', 'package.json'], false) !== 0 || sh('git', ['commit', '-m', message], false) !== 0) {
+// desktop 壳版本随主包同步（2026-12 审计轮并入仪式）：desktop/package.json 有
+// 独立 version 字段，此前靠人工配套——已酿过 lock 腐化/版本漂移两起（D37
+// desktop 有独立 version 字段主包 bump 不够）。仪式一手包办，漏配套不可能复发。
+const desktopPkgPath = 'desktop/package.json'
+if (existsSync(desktopPkgPath)) {
+  const desktopPkg = JSON.parse(readFileSync(desktopPkgPath, 'utf8'))
+  desktopPkg.version = next
+  writeFileSync(desktopPkgPath, `${JSON.stringify(desktopPkg, null, 2)}\n`)
+}
+if (sh('git', ['add', 'package.json', 'desktop/package.json'], false) !== 0 || sh('git', ['commit', '-m', message], false) !== 0) {
   console.error('release: commit failed — fix and rerun (the version bump is written but uncommitted)')
   process.exit(1)
 }

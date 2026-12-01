@@ -10,13 +10,15 @@
  */
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { appendFileSync } from 'node:fs'
 import { startCodexShim, codexShimProviderArgs } from '../src/codex-shim.ts'
 
 const repoRoot = realpathSync(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
-const envPath = process.env.STARDECK_SHIM_ENV ?? 'C:/Users/kaiji/vibecodingKJ/projects/LookatStudy/.env'
+// 本机约定路径只作**探测候选**不作硬默认（2026-12 审计轮：入库字面量机器耦合）——
+// env 显式指定优先；缺席=诚实 SKIP（Z_AI_* 走 env 也认），fresh clone 不假跑。
+const envPath = process.env.STARDECK_SHIM_ENV ?? join(realpathSync(join(homedir(), 'vibecodingKJ', 'projects', 'LookatStudy')), '.env')
 const loadEnvKey = (k: string): string => {
   if (process.env[k] !== undefined && process.env[k] !== '') return process.env[k]!
   if (!existsSync(envPath)) return ''
@@ -33,9 +35,14 @@ if (base === '' || apiKey === '') {
   console.error('实弹门前置缺失：Z_AI_BASE_URL / Z_AI_API_KEY（env 或 --env 文件）——诚实 SKIP 绝不放行。')
   process.exit(2)
 }
-const codexJs = process.env.CODEX_SHIM_CODEX_BIN ?? 'C:/Users/kaiji/vibecodingKJ/clones/codex-0153/node_modules/@openai/codex/bin/codex.js'
-if (!existsSync(codexJs)) {
-  console.error(`实弹门前置缺失：codex 入口不在 ${codexJs}（先装隔离前缀或设 CODEX_SHIM_CODEX_BIN）。`)
+// codex 入口同纪律：env 显式 > 本机约定候选（homedir 相对，两代隔离前缀）>
+// 诚实退出教学装法。0167 优先（2026-11-12 复核正典），0153 兜底。
+const codexJs = process.env.CODEX_SHIM_CODEX_BIN ?? [
+  join(homedir(), 'vibecodingKJ', 'clones', 'codex-0167', 'node_modules', '@openai', 'codex', 'bin', 'codex.js'),
+  join(homedir(), 'vibecodingKJ', 'clones', 'codex-0153', 'node_modules', '@openai', 'codex', 'bin', 'codex.js'),
+].find(p => existsSync(p)) ?? ''
+if (codexJs === '') {
+  console.error('实弹门前置缺失：codex 入口未检出（设 CODEX_SHIM_CODEX_BIN 指包内 JS 入口，或先装隔离前缀 clones/codex-0167）。')
   process.exit(2)
 }
 

@@ -10,7 +10,7 @@
 
 import { join } from 'node:path'
 import { appendJsonl, appendJsonlBatch } from './jsonl.ts'
-import { readJsonlCached } from './fold-cache.ts'
+import { readJsonlCached, foldMemo } from './fold-cache.ts'
 import { nextRunOf } from './schedule.ts'
 import type { TaskStatus } from './types.ts'
 
@@ -467,9 +467,13 @@ export function deriveContinuation(
   return { error: '执行正在排队（外勤小队尚未领令开工），此刻无可转向的执行会话。' }
 }
 
-/** Load all directives from disk (read + fold), oldest first. */
+/** Load all directives from disk (read + fold), oldest first.
+ * 2026-12 性能刀：fold 结果按冻结事件数组身份跨调用记忆（foldMemo）——
+ * readJsonlCached 未变更时返回同一引用，15s 三 tick/板投影的重复 fold 变
+ * O(1) 查表；账本追加即新数组=自然失效。 */
+const loadDirectivesFold = foldMemo(foldDirectives)
 export function loadDirectives(stateDir: string): Directive[] {
-  return foldDirectives(readDirectiveEvents(stateDir))
+  return loadDirectivesFold(readDirectiveEvents(stateDir))
 }
 
 /** The command fuse's worklist: draft commands no staff has taken yet.

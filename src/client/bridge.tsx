@@ -8,7 +8,7 @@
  * @module stardeck/client/bridge
  */
 
-import { createElement, Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { createElement, Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { answerCommand, abortLoop, closeTask, createCommand, decidePlan, fetchLoopView, recallBridgeMessage, saveLoopEffort, sendBridgeMessage, useWar, warBoardStore, type BoardCommand, type BoardTask, type BridgeChatMessage, type LoopView } from './data.ts'
 import { activeCopy, subscribeSkin, skinId, subscribeLang, langId } from './copy.ts'
 import { collectInbox, type InboxItem } from './inbox.ts'
@@ -87,17 +87,31 @@ class BridgeStore {
     this.lastRev = undefined
   }
 
+  private tickInFlight = false
+  private tickQueued = false
   private async tick(): Promise<void> {
+    // 单飞+合并（2026-12 性能刀）：SSE rev 帧/15s 安全轮询/动作后 refresh 三源
+    // 同窗并发触发时，旧实现放任并发 fetch 且慢的旧响应可能后到覆写新板
+    // （乱序回写）。在途期间的新触发只立 queued 旗，本轮结束后补跑一轮拿最新。
+    if (this.tickInFlight) { this.tickQueued = true; return }
+    this.tickInFlight = true
     try {
-      const res = await fetch('/warroom/api/bridge/messages')
-      if (!res.ok) throw new Error(`bridge HTTP ${res.status}`)
-      const body = await res.json() as { ok?: boolean; messages?: BridgeChatMessage[]; revision?: string }
-      if (body.ok !== true || body.messages === undefined) throw new Error('bridge payload malformed')
-      this.snapshot = body.messages
-      if (body.revision !== undefined) this.lastRev = body.revision
-      this.error = null
-    } catch (err) {
-      this.error = err instanceof Error ? err.message : String(err)
+      do {
+        this.tickQueued = false
+        try {
+          const res = await fetch('/warroom/api/bridge/messages')
+          if (!res.ok) throw new Error(`bridge HTTP ${res.status}`)
+          const body = await res.json() as { ok?: boolean; messages?: BridgeChatMessage[]; revision?: string }
+          if (body.ok !== true || body.messages === undefined) throw new Error('bridge payload malformed')
+          this.snapshot = body.messages
+          if (body.revision !== undefined) this.lastRev = body.revision
+          this.error = null
+        } catch (err) {
+          this.error = err instanceof Error ? err.message : String(err)
+        }
+      } while (this.tickQueued)
+    } finally {
+      this.tickInFlight = false
     }
     for (const l of this.listeners) l()
   }
@@ -150,7 +164,7 @@ interface CardProps {
 /** D38.2 kbd 芯片（Raycast 同法）：⏎=Tab 聚焦后回车触发（button 原生行为），
  *  不骗键位——只挂主动作。 */
 function kbdEnter(): ReactNode {
-  return createElement('span', { className: 'war-kbd', title: 'Tab 聚焦后回车触发' }, '⏎')
+  return createElement('span', { className: 'war-kbd', title: activeCopy().bridge.kbdTabTitle }, '⏎')
 }
 
 function cardHead(label: string, title: string, refId: string): ReactNode {
@@ -393,6 +407,10 @@ export function BridgePane(props: { onOpenBoard?: (commandId?: string) => void; 
   useSyncExternalStore(subscribeSkin, skinId)
   useSyncExternalStore(subscribeLang, langId)
   const bc = activeCopy().bridge
+  // 收件箱 memo 化（2026-12 性能刀）：collectInbox 每渲染新数组身份会喂得
+  // 坞测量 effect（deps [inbox]）每帧拆装 ResizeObserver。memo 在 data 帧
+  // 内稳定——拆装只随 SSE 数据帧走（15s 节拍），不随键入/浮层重渲染走。
+  const inbox = useMemo(() => collectInbox(data?.commands ?? [], data?.tasks ?? []), [data])
   const commands = data?.commands ?? []
   const tasks = data?.tasks ?? []
   // D27 代理舰长席在役判定：bridge 面缺席（旗 OFF 面）不出现在本组件；显式
@@ -400,7 +418,6 @@ export function BridgePane(props: { onOpenBoard?: (commandId?: string) => void; 
   const proxyAway = data?.bridge?.enabled === true && data.bridge.proxy === false
   // 任务 → 源命令（战报/验收卡点穿聚焦页用）。
   const lineageOf = (taskId: string): BoardCommand | null => commands.find(c => c.taskId === taskId) ?? null
-  const inbox = collectInbox(commands, tasks)
   const [input, setInput] = useState(() => draftStore.input)
   // D33 段2：未读分隔锚——离页落的 warroom-last-seen（挂载时读一次，会话内不漂）。
   const lastSeenTs = useRef<string>('')
@@ -863,10 +880,10 @@ export function BridgePane(props: { onOpenBoard?: (commandId?: string) => void; 
                   createElement('div', { className: 'war-keys-row' }, createElement('span', { className: 'war-kbd' }, '⏎'), bc.keysSend),
                   createElement('div', { className: 'war-keys-row' }, createElement('span', { className: 'war-kbd' }, 'Esc'), bc.keysEsc),
                   createElement('div', { className: 'war-keys-row' }, createElement('span', { className: 'war-kbd' }, 'Tab→⏎'), bc.keysCard),
-                  createElement('div', { className: 'war-keys-row' }, createElement('span', { className: 'war-kbd' }, '双击'), bc.keysBall))
+                  createElement('div', { className: 'war-keys-row' }, createElement('span', { className: 'war-kbd' }, bc.kbdDblClick), bc.keysBall))
               : null),
           // D38.2 kbd 芯片（Raycast 同法）：真键位教学——Enter 直发/Shift+Enter 换行。
-          createElement('span', { className: 'war-kbd', title: 'Enter 直发 · Shift+Enter 换行' }, '⏎'),
+          createElement('span', { className: 'war-kbd', title: bc.kbdEnterTitle }, '⏎'),
           // D37→D38 停止钮：在途流（思考/正文/工具任一有流量）或待答轮（末条
           // 是舰长发言）时同位变停止——掐在途轮不降级；无在途=诚实回执。
           liveActive || roundPending

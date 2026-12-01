@@ -41,6 +41,25 @@ export function readDossier(stateDir: string, workspacePath: string): string {
   return DOSSIER_TEMPLATE
 }
 
+/** 征召简报的履历切片（纯读，零写副作用——2026-12 接线轮）：
+ * 档案缺席/尚无条目/不可读=空串（conscriptBriefing 对空串整段省略——
+ * 诚实沉默）；有条目取尾部 cap 字（老教训：档案无上限，注入须裁——
+ * 最新履历优先，模板头不入令）。executorBrief 的断头路由此接通。 */
+export function dossierSliceFor(stateDir: string, workspacePath: string, cap = 1200): string {
+  try {
+    const file = dossierPath(stateDir, workspacePath)
+    if (!existsSync(file)) return ''
+    const full = readFileSync(file, 'utf8')
+    const first = full.indexOf('\n## ')
+    if (first === -1) return ''
+    const entries = full.slice(first + 1)
+    if (entries.length <= cap) return entries
+    return `…（更早的履历已截断）…\n${entries.slice(-cap)}`
+  } catch {
+    return ''
+  }
+}
+
 /** Append one history section (host-written, from folded event data). */
 export function appendDossierEntry(stateDir: string, workspacePath: string, title: string, entry: string, ts: string): void {
   mkdirSync(join(stateDir, 'dossiers'), { recursive: true })

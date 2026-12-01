@@ -114,7 +114,8 @@ export function commanderPersonaText(maxUnits: number): string {
   ].join('\n')
 }
 
-/** The conscription order handed to a freshly spawned commander child. */
+/** The conscription order handed to a freshly spawned commander child.
+ * dossier='' → 履历段整段省略（不再吐悬空段头——空档案=诚实沉默）。 */
 export function conscriptBriefing(args: { taskId: string; title: string; workspacePath?: string; acceptance: string; dossier: string }): string {
   return [
     `【外勤任务简报】你被征召指挥以下任务令：`,
@@ -124,9 +125,7 @@ export function conscriptBriefing(args: { taskId: string; title: string; workspa
     '',
     `按外勤小队条令执行：war_claim ${args.taskId} 领取（发令牌）→ 按任务书执行 → war_submit 附全绿证据；修不动 war_fail 上报。`,
     '若领取被拒「工作区正被占用」：同工作区任务排队执行，稍候片刻重试。',
-    '',
-    '【工作区履历】',
-    args.dossier,
+    ...(args.dossier !== '' ? ['', '【工作区履历】', args.dossier] : []),
   ].join('\n')
 }
 

@@ -67,6 +67,26 @@ export function foldCacheProbe(): Readonly<{ fileReads: number; cacheHits: numbe
   return { ...probe }
 }
 
+/**
+ * fold 结果跨调用记忆（2026-12 性能刀）：readJsonlCached 未变更时返回**同一
+ * 冻结引用**——以输入数组身份为键的 WeakMap 让纯 CPU 的 fold 在账本静止期
+ * 变成 O(1) 查表（15s 三 tick 与板投影对千级事件账本的重复 fold 不再逐次
+ * 重算）。账本一追加即新数组=WeakMap 自然失效，无需手工失效。
+ * 纪律：memo 数组浅冻结（严格模式下原地 sort/push 直接抛 TypeError）——
+ * 与 readJsonlCached 的冻结引用同一道防线，可变共享的投毒风险结构性封死。
+ */
+export function foldMemo<E, R>(fold: (events: ReadonlyArray<E>) => R): (events: ReadonlyArray<E>) => R {
+  const memo = new WeakMap<object, R>()
+  return (events) => {
+    const hit = memo.get(events as unknown as object)
+    if (hit !== undefined) return hit
+    const out = fold(events)
+    if (Array.isArray(out)) Object.freeze(out)
+    memo.set(events as unknown as object, out)
+    return out
+  }
+}
+
 /** Test hook: drop every cached entry (fresh tmp dirs make this a no-op in prod). */
 export function __resetFoldCacheForTests(): void {
   cache.clear()

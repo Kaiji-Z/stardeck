@@ -10,7 +10,7 @@
 
 import { join } from 'node:path'
 import { appendJsonl } from './jsonl.ts'
-import { readJsonlCached } from './fold-cache.ts'
+import { readJsonlCached, foldMemo } from './fold-cache.ts'
 
 /** One externally-attached thread, folded from the log. */
 export interface AttachedThread {
@@ -58,7 +58,9 @@ export function foldThreads(events: ReadonlyArray<ThreadEvent>): AttachedThread[
   return [...bySession.values()]
 }
 
-/** Load currently-attached threads from disk (read + fold). */
+/** Load currently-attached threads from disk (read + fold).
+ * 2026-12 性能刀：fold 结果按冻结事件数组身份跨调用记忆（foldMemo）。 */
+const loadAttachedThreadsFold = foldMemo(foldThreads)
 export function loadAttachedThreads(stateDir: string): AttachedThread[] {
-  return foldThreads(readThreadEvents(stateDir))
+  return loadAttachedThreadsFold(readThreadEvents(stateDir))
 }

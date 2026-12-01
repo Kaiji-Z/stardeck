@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { conscriptBeats, conscriptPlan } from '../src/rules.ts'
-import { appendDossierEntry, dossierEntryFor, dossierPath, dossierSlug, readDossier } from '../src/dossier.ts'
+import { appendDossierEntry, dossierEntryFor, dossierPath, dossierSliceFor, dossierSlug, readDossier } from '../src/dossier.ts'
 import { conscriptBriefing } from '../src/persona.ts'
 import { foldCampaign } from '../src/events.ts'
 
@@ -90,4 +90,32 @@ test('v2.0: conscriptBriefing carries task id, workspace, queue advice, and doss
   assert.ok(text.includes('war_claim t-1'))
   assert.ok(text.includes('工作区正被占用'))
   assert.ok(text.includes('上次踩过坑'))
+})
+
+test('dossierSliceFor（2026-12 接线轮）：缺席=空串、有条目给正文、超限截尾、纯读零副作用', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'warroom-dossier-slice-'))
+  try {
+    // 缺席：空串（简报整段省略；且不落任何文件——纯读）。
+    assert.equal(dossierSliceFor(dir, '/srv/fresh'), '')
+    assert.equal(dossierSliceFor(dir, '/srv/fresh'), '') // 二次同值=没写模板
+    // 模板头-only（老 readDossier 遗物）：无条目=空串。
+    readDossier(dir, '/srv/head-only')
+    assert.equal(dossierSliceFor(dir, '/srv/head-only'), '')
+    // 有条目：给条目正文（不带模板头）。
+    appendDossierEntry(dir, '/srv/proj', '任务一', '结果：收官（通过）。', '2026-08-23T10:00:00Z')
+    const slice = dossierSliceFor(dir, '/srv/proj')
+    assert.ok(slice.startsWith('## '))
+    assert.ok(slice.includes('任务一'))
+    assert.ok(!slice.includes('本档案由舰桥维护'))
+    // 超限：截尾保最新，带截断提示。
+    for (let i = 0; i < 30; i++) appendDossierEntry(dir, '/srv/big', `任务${i}`, 'x'.repeat(80), `2026-08-23T10:00:${String(i % 60).padStart(2, '0')}Z`)
+    const big = dossierSliceFor(dir, '/srv/big', 600)
+    assert.ok(big.length <= 700)
+    assert.ok(big.includes('更早的履历已截断'))
+    assert.ok(big.includes('任务29')) // 最新条目在场
+    // 坏目录不可读：空串不抛。
+    assert.equal(dossierSliceFor(dir, ''), '')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

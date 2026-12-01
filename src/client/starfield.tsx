@@ -238,7 +238,7 @@ export interface StarfieldProps {
 export function StarfieldMap(props: StarfieldProps): ReactNode {
   const { active, planets, troops, ariaLabel, hqTitleLit, hqTitleDark, onOpenCommand, onPlanetOpen, onOrbHover, ghosts = [], orbIdleLabel = 'exec', mapLegend, untracedLabel, ungroupedLabel, fronts = [] } = props
   // V13：未分组行星标签词典化（其余行星仍走目录名）。
-  const labelOf = (ws: string): string => ws === UNGROUPED_WS_KEY ? (ungroupedLabel ?? '未分组') : planetLabel(ws)
+  const labelOf = (ws: string): string => ws === UNGROUPED_WS_KEY ? (ungroupedLabel ?? '') : planetLabel(ws)
   const posOf = new Map(planets.map(p => [p.spec.wsPath, p.spec] as const))
   // V19 标签防撞：按邻球间距收紧 max-width（cqw），宽名 CSS 省略号收口（全名在 title）。
   const labelCaps = planetLabelCaps(planets.map(p => p.spec))

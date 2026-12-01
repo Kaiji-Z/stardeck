@@ -13,7 +13,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { WAR_CSS } from '../src/client/styles.ts'
-import { readTacPalette, warLogColors, readChainHue, CHAIN_HUE_FALLBACK, TAC_FALLBACK_DARK, TAC_FALLBACK_LIGHT, type WzLogKind } from '../src/client/war-tokens.ts'
+import { readTacPalette, warLogColors, CHAIN_HUE_FALLBACK, TAC_FALLBACK_DARK, TAC_FALLBACK_LIGHT, type WzLogKind } from '../src/client/war-tokens.ts'
 
 /** JS 运行时注入的动态变量（带回退引用，无静态定义） */
 const RUNTIME_VARS = new Set(['--war-panel-rows', '--war-dock-h']) // V14.1 board 实测坞高（JS 内联注入，styles 用 var(..., 230px) 回退）
@@ -139,6 +139,4 @@ test('war-tokens: 链色回退哨兵——CHAIN_HUE_FALLBACK 与 CSS 八相槽�
     assert.equal(chainHue(slot, false), CHAIN_HUE_FALLBACK[slot]!.light, `浅色链槽 ${slot} 回退漂移`)
     assert.equal(chainHue(slot, true), CHAIN_HUE_FALLBACK[slot]!.dark, `深色链槽 ${slot} 回退漂移`)
   }
-  // headless 环境守卫：无 DOM 时按宿主主题回退（浅）
-  assert.equal(readChainHue(0), CHAIN_HUE_FALLBACK[0]!.light)
 })

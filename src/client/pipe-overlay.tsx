@@ -93,11 +93,15 @@ export function PipeOverlay(props: { families: PipeFamily[]; activeRootId: strin
   const { families, activeRootId, mapMode } = props
   const svgRef = useRef<SVGSVGElement | null>(null)
   const [paths, setPaths] = useState<Array<{ key: string; d: string; dProg: string; hueSlot: number; active: boolean }>>([])
+  // 变值经 ref 读（families/activeRootId 每渲染换数组身份——进 deps 会让
+  // ResizeObserver/scroll/interval 每帧拆装重挂，2026-12 性能刀改挂一次）。
   const familiesRef = useRef(families)
   const activeRef = useRef(activeRootId)
+  const mapModeRef = useRef(mapMode)
   const lastSigRef = useRef('')
   familiesRef.current = families
   activeRef.current = activeRootId
+  mapModeRef.current = mapMode
 
   useEffect(() => {
     const svg = svgRef.current
@@ -234,7 +238,7 @@ export function PipeOverlay(props: { families: PipeFamily[]; activeRootId: strin
         // 全程路径 + 流动前缀（生命条 now 段之前的锚全部连上——流到当前战况位）。
         // 管件=多个子路径（卡是导管本体：缘口进出，中间不画线——画了必穿卡）。
         const buildD = (through: number): string => {
-          if (mapMode) {
+          if (mapModeRef.current) {
             if (through < 1) return ''
             return mapDraw(true)
           }
@@ -255,8 +259,8 @@ export function PipeOverlay(props: { families: PipeFamily[]; activeRootId: strin
         // 常显基管同样按 stage 截段（V17.6 定案：管线随战况生长——未到回报
         // 阶段的族不铺回报腿；链上前代遗留的已收官 attempt 不得让进行中命令
         // 提前亮出回报管）。列表态同理截段。
-        const d = mapMode ? mapDraw(fam.stage >= 3) : buildD(Math.min(fam.stage, stops.length - 1))
-        const dProg = mapMode
+        const d = mapModeRef.current ? mapDraw(fam.stage >= 3) : buildD(Math.min(fam.stage, stops.length - 1))
+        const dProg = mapModeRef.current
           ? (fam.stage < 1 ? '' : mapDraw(fam.stage >= 3))
           : buildD(Math.min(fam.stage, stops.length - 1))
         if (d === '') continue // 站位全缺（滚动出视界等）——不渲染空 path
@@ -302,7 +306,7 @@ export function PipeOverlay(props: { families: PipeFamily[]; activeRootId: strin
       window.clearInterval(iv)
       if (raf !== 0) cancelAnimationFrame(raf)
     }
-  }, [families, activeRootId, mapMode])
+  }, [])
 
   const hasActive = paths.some(p => p.active)
   return createElement('svg', {

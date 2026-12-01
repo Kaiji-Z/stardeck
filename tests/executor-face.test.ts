@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { injectOpencodeMcp, injectPiExtension, codexExecArgs, piPrintArgs, ADAPTERS, spawnHeadlessOpencode, executorBrief } from '../src/executor.ts'
+import { appendDossierEntry } from '../src/dossier.ts'
 
 function tmpDir(): string {
   return mkdtempSync(join(tmpdir(), 'stardeck-exec-'))
@@ -195,6 +196,21 @@ test('win32 spawn 通道：.cmd 垫片给教学错误；JS 入口经 node 直跑
     await new Promise<void>(resolve => { if (session.exitCode !== null) resolve(); else session.child.once('exit', () => resolve()) })
     assert.equal(session.exitCode, 3)
     await new Promise(r => setTimeout(r, 100))
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('executorBrief 履历接线（2026-12 断头路修复）：档案条目随令注入；缺席=无履历段', () => {
+  const dir = tmpDir()
+  try {
+    // 缺席：无履历段（诚实沉默，不吐悬空段头；persona 提及「履历档案」不在此列）。
+    const empty = executorBrief({ taskId: 't-9', title: '示例', acceptance: '验收', workspacePath: dir, http: 'http://h', agentId: 'oc-t9', model: '', executorBin: 'x', stateDir: dir })
+    assert.ok(!empty.includes('【工作区履历】'))
+    // 有档案：条目进令（写路径 tools.archive 在产——简报终于读它了）。
+    appendDossierEntry(dir, dir, '任务一', '结果：收官（通过）。败因无。', '2026-12-01T00:00:00Z')
+    const withHistory = executorBrief({ taskId: 't-9', title: '示例', acceptance: '验收', workspacePath: dir, http: 'http://h', agentId: 'oc-t9', model: '', executorBin: 'x', stateDir: dir })
+    assert.ok(withHistory.includes('【工作区履历】'))
+    assert.ok(withHistory.includes('任务一'))
+    assert.ok(withHistory.includes('收官'))
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 

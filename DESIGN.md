@@ -339,6 +339,48 @@
 
 **坑录（实弹）**：daemon 静态资源吃 dist 构建产物——改源码不重 build 就跑 UI 目检=验证旧 bundle（PAGEERROR createElement is not defined 即此）；澄清问干双重编号（模型问句自带「1. 」前缀 + `<ol>` 再画一层）双处同修（bridge.tsx/bridge focus 页）+CSS list-style:none；管线指路 toast 的堆叠上下文压得过 z80 背板——行为层一刀（`body:has(.war-settings-backdrop) .war-map-hint{display:none}`）比继续追层级赢；球/浮窗挂 .war-root 须反制基类布局属性（chrome 竖排 P0 同源复发点）。
 
+## D32 内置 loop 翻默认 + 流式上屏（2026-10-24，v0.8.0）
+
+**定案**：BYOK 内置 loop 升为代理舰长的**首选扮演者**——`Z_AI_*` env 齐即默认开（`=0` 显式关回落舰队 CLI 席；失手诚实降级+战报交代，D29「内置不特权化」不变：loop 也吃身份门/回合水位/块收割同一套契约）。流式管道：loop `onTextDelta` → daemon live 缓冲 → SSE `{live}` 帧 → 浮窗打字机气泡——**会话态不进账本**（账本只收终答，流式是 viewport 态）；工具步骤 chip 让「在查账」可见。
+
+**坑录**：live 门相位须显式关 loop（防抢占拟令相位）；词典三皮实两份值；SSE 帧可同时携 rev+live（别做成互斥二选一）。
+
+## D33 聊天产品级重塑 + 模型配置窗（2026-10-24，v0.8.0）
+
+**定案**：①bug 表 8 条全关（Enter 直发/断网 banner/流式帧对称等）+ lookatstudy 中栏四件移植（回底钮/时间戳弱化/复制钮/未读分隔）；②**模型配置窗**——key 落 `config.loop` 段（舰长批准的「key 只走 env」红线的唯一放宽：本机单用户自持 BYOK；UI 仍是唯一输 key 面，daemon 侧照旧 env 优先）；loop-config/loop-test 端点，**测试连接带所见覆盖**（未保存先测=测所见不落盘）；③浮窗可自主调整大小（panel-size.ts 纯模块）；④critique 九轮 28→35.5/40 闭环。
+
+**坑录**：flash 模型【命令】块散文行尾方差→parseProxyBlocks 从宽两族；esbuild 不查未定义标识符——抽常量漏改引用只有 pageerror 现形（UI 改后必跑目检盯 console 计数）；坞 snap 初始吸附吞首卡头（scroll-padding 让位 sticky 段头）；单裁判方差 ±1.5——看轨迹不看单轮。
+
+## D34 供应商中立化：预设注册表 + 模型设置弹窗（2026-10-24，v0.8.0）
+
+**定案**：`client/provider-presets.ts` 八家预设（照搬 zcode 开源 `config/provider/zcode-builtin.json` 的 templateRules 形状——id/双语名/baseUrl/领 key 直达链接/常用模型；anthropic-messages 供应商换用各家 OpenAI 兼容端点，loop 只说这一种协议）；**模型设置=独立弹窗**（`ModelSettingsDialog`，useModalLayer 后压栈=Esc 只关弹窗；设置抽屉内只留一行摘要+「模型设置…」钮）；统一契约「药丸=填表、保存=唯一提交」；存储仍 config.loop 中立三件套（baseUrl/key/model）。
+
+**坑录**：写死模型 id 的预设必须先探订阅可用性——glm-5.3-highspeed 预设实弹 429「订阅计划未含」后拆除（预设只放实测可用 id）。
+
+## D35 两形态 + 一条提示词（2026-10-24，v0.8.0）
+
+**定案**：①**形态 A 纯面板**=`stardeck connect <host> --panel`（`bridge:false` 落 config——看板先行无悬浮球，对话全在用户自己的 agent 里）；②**一条提示词**（`src/agent-prompt.ts` 零依赖单一源，README/首跑门共用）：用户把一段话粘给自己的 agent，agent 自行 Node 自查→`npm i -g stardeck`→connect（宿主自识别回落 generic）→`read_digest` 自证连通→开板；附块文法教学与「不代行舰长」纪律。**连接面注册红线不变**：只含 `--face proxy` + STARDECK_PROXY_TOKEN，war_* 一件不出。
+
+**理由**：把「接进来」的门槛从「会终端」降到「会粘贴」——代理舰长是席位不是进程（D29），自带 agent 的用户走外接席即可全功能参与。
+
+## D36 流式详情 + 发话即应答 + 回合水位（2026-10-24，v0.8.1）
+
+**定案**：①**发话即应答**：`POST /bridge/messages` 入账成功回调 `deps.bridgeKick`（daemon 注入 proxyTick）——15s 哨位降为兜底巡逻，实测 kick→开跑 ~1s；loop 收官若还有未答新话 400ms 续跑一轮；kick 带 **250ms 防抖**吸收连发进同轮。②**回合水位**（对抗审查 B 定案，静默吞话修复）：pending 判定=`user.ts>proxyWatermark`（推进点=入账成功；失手/收割败水位不动→罚时+重试语义保留；冷启对齐旧「末条=agent」语义）——「末条=agent」时间轴治不了轮中后到的话被顺带判答。③**流式详情**：思考流（GLM `reasoning_content`→reasoning-delta part）+工具步骤入参/出参摘要（summarizeStepDetail 压平截断），全会话态不进账本。
+
+**坑录**：50ms/600ms 连发实弹抓到两连坑（同步抢跑组包→第二句包外；锚续跑又被入口 pending 检查挡回）——回归钉 proxy-kick（慢流假网关）。
+
+## D37 对话频道补全：思考强度 + 上下文占用 + 停止/计量（2026-10-24，v0.8.2）
+
+**定案**：①**思考强度三档**（自动/快速/深度）：`LoopConfig.effort` 落 config.loop；GLM 家族按 **THINKING_DIALECTS 方言表**（baseUrl+模型串双源嗅探，自建代理端点也认）打 `thinking:{type}`+`reasoning_effort` 请求体补丁（withBodyPatch fetch 浅并请求体）；非方言家族 UI 门控禁用恒自动。②**ContextMeter 占用表**：预设带 contextWindow；daemon 组包分段估算（CJK 1.1 token/字启发式）；**历史预算双闸**（24 条上限外再加 token 闸：窗口×60%，从新往旧装超即停，至少保最新一条）。③**停止钮**：`POST /loop-abort` 掐在途 AbortController（与看门狗 AbortSignal.any 组合）——**丢弃在途不降级 spawn**（停止是舰长意志非失手）；无在途回 stopped:false 不弹假战报。④**usage 计量**：`includeUsage` 开 stream_options；终答条件 spread `meta`（模型/思考档/耗时/tokens，旧消息零迁移）。
+
+**坑录（实测抓静默）**：@ai-sdk/openai-compatible 1.0.58 的 result.usage 是 **spec v2 面名 `inputTokens/outputTokens`**——按 v3 的 promptTokens 读=全 undefined 静默（最小探针定案）；测试端口底数串话重演→独占底数（41410）。
+
+## D38 设计语言换血：obsidian 语系 × 深色默认（2026-10-24~25，v0.8.3~0.8.7 四子刀）
+
+**定案**：①**token 底座自洽**（styles.ts L1/L2 两定义块全字面值，零 `--dsw-*` 依赖——令牌荒漠结构上不可能复发，ui-tokens 测试锁「定义块零直引」）：近黑五级表面阶（层级靠深浅不靠描边）+白α阶梯替代灰阶（Raycast 结构性特征）+信号蓝强调+AA 文字阶+16px 圆角阶+软阴影三档（1px 描边与大模糊不并存铁律）+动效四曲线；**深色默认**（首跑无存储偏好即 dark，浅色一等公民同步设计）。②浮窗重做：黑曜石玻璃近实底（可读性护体）+开窗流光描边+kbd 芯片一等公民（只挂真实键位）+composer 一体卡（状态单槽换内容/圆形 3D 发送-停止同位切换）。③**D38.1**（0.8.4）思考恒折叠一行带尾部实时预览/字号滑杆管到浮窗/暗色层级=更亮表面+读得出的描边。④**D38.2**（0.8.5）Raycast 悬浮指挥台+**澄清半答闸**（clarify-gate 纯谓词——带选项的问题全被药丸覆盖才可送达，防半答烧 CLARIFY_ROUNDS_CAP 预算）+键位总览 ? 弹层。⑤**D38.3**（0.8.6）消息撤回（append-only 墓碑事件，撤回的是文本不是事实——水位语义如实=有意定案）/决策卡坞折叠/弹层入 Esc 分层链+点外即收。⑥**D38.4**（0.8.7）**按钮语言统一**：五方言归一四类角色一种语法（主行动 pill 立体/危险=fail 红/芯片 24/幽灵段/FAB 三圆），宪法升全应用；computed style 机械锁 28>24>18。
+
+**坑录（本轮高频复发点）**：node -e 转义灾难（含反斜杠内容用 Edit/Write 落）；目检先核当页状态；color-mix 序列化 Chromium 新旧双形状兼容；批判席自起 daemon 端口独占；同缝双面同源修；Playwright 派发前拒绝=elements 未 attach；**esbuild keepNames 把 evaluate 内嵌函数注名 `__name`（浏览器不存在）**；CSS 后行覆盖静默（stop scale 藏后一行）；统一收编 grep 旧修饰尾巴防「统一了一半」。
+
 ## D39 进水口与哨兵：对齐 dsh-superagent 的上游差距（2026-11-10，舰长四拍板，v0.9.0）
 
 **背景**：对标 DeepSeek 开源的 [dsh-superagent](https://github.com/deepseek-ai/dsh-superagent-prototype)（DSH 同宿主血统；Source/Trigger→Eval→Ticket/Mandate→Executor 域模型）诊断出四处差距：①无事件进水口（活只能从舰长/cron 来）；②巡检只判进程死亡（无「活着但卡住」）；③外部后续事件无通道回卡（订阅扇出）；④闭环缺写侧（终态不回写来源会话）。同时确认趋同面（Router/Workers=大副/执行者、per-ticket 目录=工作区物化、板哲学=读投影）与代差面（KillCredit 对其自由文本报告——**交账层仍是独占护城河，本刀只补上游不动验收宪法**）。
@@ -354,3 +396,15 @@
 6. **API 面**：`POST /sources/ingest`（通用注入契约——superagent Cookbook「adding a Source」对应物，本地信任同 /commands）+ `GET/POST /sources`（视图+配置写，token 三态永不出 daemon）；大副/提示词零改动（**无快照门 churn**——issue 模糊文本天然喂 D23 澄清协议）。
 
 **验证面**：tests +21（准入矩阵/幂等/游标/回写 dropped/inputs fold/老账本零迁移/watchdog 判据与清旗/mock GitHub 轮询与回帖/daemon 链路 404 面）+ needle 五文件 + 矩阵增 `STARDECK_SOURCES=0`/`STARDECK_WATCHDOG_ENFORCE=1` 面 + live 相位 `STARDECK_LIVE_SOURCE=1`（mock GitHub 四断言：白名单建卡/observe 只记录/轮询两拍建卡/回写幂等）。
+
+## D40 注意力拉取 + 老板视图验收面（2026-11-12，舰长令「最小负荷并行」，v0.9.1）
+
+**定案**：①**注意力拉取**（desktop 主进程 15s 轮询 digest 的 pendingDecisions）：任务栏角标（点阵预渲染 1-9）+托盘 tooltip+新到定夺系统通知（窗口隐身才推、首轮建基线）——「等你」推到眼前，不是用户轮询板。②**老板视图验收面**（报告舱 BossReviewRow）：结论横幅（战报首行，结论先行正典）+KillCredit 机械核验芯片行（绿/红/琥珀）+交付物预览+展开全文；**通过=两步确认**（5s 窗口+800ms 手抖闸）、打回=附言必填自动转续接令。**不设「全部通过」橡皮图章**（一握一思是验收宪法——定案口径：验收面=可视化结论非原料）。
+
+**坑录**：hooks 组件必须 createElement/测试须封闭皮肤轴/绑定门须真点/dist 陈旧=目检假象。
+
+## D41 诚实交付三件（2026-11-12，v0.9.1）
+
+**定案**：①**前后对比截图判据**（super-agent 诚实交付同款先例）：`SubmissionEvidence.shots`（工作区路径对）+`shotsVerdict` 纯函数——报了截图逐对核存在性，越界/不存在打回（与取证轨迹同权）；**UI 任务缺截图注记不打回**（不进 killCreditAllGreen——验收宪法不动，只是让「无对比」在板上可见）。板面改前/改后缩略并排（data URL 直渲）+点击放大；workspace/file 端点图片走 base64 dataUrl（守卫与 512KB 封顶同套）。②**耗时芯片**：reported 尝试领→交时长（`末次汇报 ts − attemptLog.startedAt`——避开 task_closed 改写 endedAt 的坑）。③**自报·机核标记**：自报=虚线芯片+尾注（验收标准恒自报、tests 缺轨迹琥珀+自报）；机核=实线绿——「他说的」与「系统验的」一眼分开。
+
+**坑录**：板 UI 在根路径 `/` 不在 /warroom；ui-tokens 禁裸 hex；虚线/小字语义靠 computed style 断言不靠截图目检。

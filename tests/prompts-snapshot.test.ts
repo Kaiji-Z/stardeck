@@ -14,7 +14,7 @@ import { test } from 'node:test'
 import { bountyDraftingSkillContent } from '../src/prompts.ts'
 import { proxyOrderFor } from '../src/staff.ts'
 import {
-  chainArchiveSection, chainDigest, chainOutcomeOf, commanderOrderFor, pivotPromptFor, relayPromptFor, rescueNudgeFor,
+  commanderOrderFor, relayPromptFor,
 } from '../src/prompts.ts'
 import { commanderPersonaText, commanderReportHint, conscriptBriefing, mailboxDiscipline, planApprovedNotice, planRejectedNotice, proxyCaptainPersonaText, schedulerDiscipline, staffPersonaText, troopBriefing, troopReportDiscipline, warKickoffPrompt, wakeCommanderPrompt } from '../src/prompts.ts'
 import type { Directive } from '../src/directives.ts'
@@ -53,14 +53,6 @@ const cases: ReadonlyArray<readonly [name: string, text: string]> = [
   ['relay-base.txt', relayPromptFor(demoDirective)],
   ['relay-full-flags.txt', relayPromptFor(demoDirective, { 'staff-triage': true, 'staff-plan': true, 'staff-decompose': true })],
   ['relay-plan-only.txt', relayPromptFor(demoDirective, { 'staff-triage': true, 'staff-plan': true })],
-  ['pivot.txt', pivotPromptFor('父代命令原文比较长需要截断展示', 'cmd-2', '插播：改用方案 B', '【父代速览】已收官，产物 deploy/run.ps1')],
-  ['pivot-no-slice.txt', pivotPromptFor('短父令', 'cmd-3', '插播指令')],
-  ['chain-digest.txt', chainDigest([
-    { generation: 1, text: '初代命令文本', outcome: '已收官：验收通过' },
-    { generation: 2, text: '这是一个特别长的二代命令文本用于截断展示效果' },
-  ])],
-  ['chain-archive.txt', chainArchiveSection(3, 'Ⅰ 代……\nⅡ 代……')],
-  ['rescue-nudge.txt', rescueNudgeFor('t-0707')],
   // B2：troop 侧五件入册（此前散在 persona.ts 无快照门——本次起进门禁防散改）。
   ['troop-report-discipline.txt', troopReportDiscipline()],
   ['troop-briefing.txt', troopBriefing({ label: '工兵A', front: 'src/', mission: '修分页逻辑', intent: '列表页分页修复' })],
@@ -107,12 +99,6 @@ test('件①: 出口协议段是不可裁剪内容（点名断言）', () => {
   // 续接令的「直接读工作区文件」纪律不得丢（V16.5 e2e 实测回归线）。
   const order = commanderOrderFor({ maxUnits: 3, taskId: 't', title: 'x', acceptance: 'a', dossier: 'd', chainBrief: '摘要' })
   assert.ok(order.includes('不要去检索宿主会话记录'), '续接令必须点明直接读工作区文件')
-})
-
-test('件①: chainOutcomeOf 全态措辞在快照管辖下稳定', () => {
-  assert.equal(chainOutcomeOf(undefined), '未成形（尚未发布成任务）')
-  assert.ok(chainOutcomeOf({ status: 'closed', closedVerdict: '通过' }).startsWith('已收官'))
-  assert.ok(chainOutcomeOf({ status: 'failed', lastError: '超时' }).includes('败因'))
 })
 
 test('B2: 契约一致性——camelCase 参数族逐字对齐 schema（publish/triage/plan/decompose）', () => {

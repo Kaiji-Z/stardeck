@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { registerDashboard, type RouteRegistry } from '../src/dashboard.ts'
-import { armPlanCard, runSpikeProbe, usableGoals, usablePlanMode, type GoalsFace, type PlanModeFace, type ProbeStep, type SpikeDeps } from '../src/v5spike.ts'
-import type { SessionsApiFace } from '../src/relay.ts'
+import { armPlanCard, runSpikeProbe, usableGoals, usablePlanMode, type GoalsFace, type PlanModeFace, type ProbeStep, type SessionsApiFace, type SpikeDeps } from '../src/v5spike.ts'
 
 function tmpStateDir(): string {
   return mkdtempSync(join(tmpdir(), 'warroom-v5spike-'))
