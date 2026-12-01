@@ -3,7 +3,7 @@
 本仓遵循 [Keep a Changelog 1.1](https://keepachangelog.com/zh-CN/1.1.0/)；版本号 pre-1.0 用 `0.<里程碑>.<迭代>-<刀>`（继承 warroom 版本方案）。**发版门**：平时只往 `[Unreleased]` 积条目，项目主明说「发版」才落版本头（tag→.github/workflows/publish.yml OIDC trusted publishing 直发 npm，落版本头同时推进 package.json）。
 
 
-## [Unreleased]
+## [0.9.3] - 2026-12-01
 
 ### Fixed（2026-12-01 拍板清单轮：审计轮「拿不准清单」十项+小项全数定夺实施）
 
