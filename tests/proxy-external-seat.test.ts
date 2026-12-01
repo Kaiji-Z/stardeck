@@ -62,6 +62,7 @@ test('纯面：撤销座（2026-12 审计轮——capability 的收面）：撤�
   try {
     const a = issueProxySeat(dir)
     const b = issueProxySeat(dir)
+    assert.notEqual(a.seatId, b.seatId, '同毫秒连签不撞号（随机后缀——纯 ts36 在 Linux 高精度时钟下两签同 ms 曾撞号，撤销一座误杀他座，CI 实抓）')
     assert.equal(revokeProxySeat(dir, a.seatId), true, '在册座撤销=true')
     assert.equal(seatByToken(dir, a.token), null, '撤销座 token 立即失效')
     assert.equal(seatByToken(dir, b.token)?.seatId, b.seatId, '他座不受累')

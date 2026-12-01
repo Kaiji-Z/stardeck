@@ -54,10 +54,11 @@ export function saveProxySeats(stateDir: string, seats: ProxySeatRecord[]): void
   renameSync(tmp, proxySeatsPath(stateDir))
 }
 
-/** 签发一座：seatId=proxyx-<ts36>（与内置 proxy-<ts36> 可视区分），token 48hex
- *  只出现在返回值。落盘即追加（既有座席不失效）。 */
+/** 签发一座：seatId=proxyx-<ts36><rand6>（与内置 proxy-<ts36> 可视区分；随机
+ *  后缀防同毫秒撞号——Linux 高精度时钟下背靠背连签曾同 ms 同号，撤销一座误杀
+ *  他座，CI 实抓），token 48hex 只出现在返回值。落盘即追加（既有座席不失效）。 */
 export function issueProxySeat(stateDir: string, now = new Date()): { seatId: string; token: string; record: ProxySeatRecord } {
-  const seatId = `proxyx-${now.getTime().toString(36)}`
+  const seatId = `proxyx-${now.getTime().toString(36)}${randomBytes(3).toString('hex')}`
   const token = randomBytes(24).toString('hex')
   const record: ProxySeatRecord = { seatId, tokenHash: hashToken(token), createdAt: now.toISOString() }
   saveProxySeats(stateDir, [...loadProxySeats(stateDir), record])
